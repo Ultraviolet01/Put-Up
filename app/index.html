@@ -6,136 +6,301 @@
 <title>Put Up</title>
 <style>
   :root {
+    color-scheme: light dark;
     --paper: #f4f0e6; --card: #fbf9f3; --ink: #1b1a17; --mute: #6d675b;
-    --rule: #d9d2c2; --edge: #8f8878; --yes: #1f6b46; --no: #b8381a; --warn: #8a5a00;
+    --rule: #d9d2c2; --edge: #8f8878; --yes: #1f6b46; --no: #b8381a; --yes-fg: #1f6b46; --no-fg: #b8381a;
+    --warn: #8a5a00; --warnbg: #fff6e0; --warntext: #4d3300; --focus: #2a5bd7;
     --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #15130f; --card: #1d1a14; --ink: #f1ece0; --mute: #a59d8c; --rule: #3b362b; --edge: #7a7261;
+      --yes-fg: #5fcf98; --no-fg: #ff8f70; --warn: #e3ad48; --warnbg: #33290f; --warntext: #f3dcab; --focus: #7aa2ff; }
+  }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--sans); }
-  .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 64px; }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 0; }
   .logo { display: inline-flex; align-items: center; min-height: 44px; font: 700 20px var(--serif); letter-spacing: -.01em; text-decoration: none; color: var(--ink); }
-  .net { font: 13px var(--mono); color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 2px 6px; }
-  h1 { font: 700 30px/1.15 var(--serif); margin: 18px 0 8px; letter-spacing: -.02em; }
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; font: 14px var(--mono); }
+  .strip a { color: var(--mute); display: inline-flex; align-items: center; min-height: 44px; }
+  .net { margin-left: auto; font: 13px var(--mono); color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 2px 6px; }
+  h1 { font: 700 30px/1.15 var(--serif); margin: 14px 0 8px; letter-spacing: -.02em; }
+  h2 { font: 700 20px/1.25 var(--serif); margin: 26px 0 6px; }
   p.lede { color: var(--mute); margin: 0 0 18px; }
-  input[type=text], input[type=date], textarea { width: 100%; font: 16px var(--sans); padding: 14px; border: 1.5px solid var(--ink);
+  input[type=text], input[type=date], input[type=url], textarea { width: 100%; font: 16px var(--sans); padding: 14px; border: 1.5px solid var(--ink);
     border-radius: 8px; background: var(--card); color: var(--ink); }
   input[type=date] { min-height: 48px; }
   textarea { font: 19px/1.35 var(--serif); min-height: 112px; resize: vertical; }
+  input[readonly] { font: 14px var(--mono); }
   button, .btn { font: 600 16px var(--sans); min-height: 48px; padding: 0 18px; border-radius: 8px; border: 1.5px solid var(--ink);
-    background: var(--ink); color: var(--paper); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+    background: var(--ink); color: var(--paper); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
   button.ghost, .btn.ghost { background: transparent; color: var(--ink); }
+  button.small { min-height: 44px; padding: 0 12px; font-size: 14px; font-family: var(--mono); }
   button.block { width: 100%; margin-top: 12px; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #2a5bd7; outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, dialog:focus-visible, h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .linkbtn { min-height: 44px; background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 0 2px; font: inherit; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  main:focus { outline: 0; }
   .label { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 22px 0 8px; }
+  .btnrow { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; } .btnrow > * { flex: 1; min-width: 120px; }
 
   .slip { background: var(--card); border: 1.5px solid var(--ink); border-radius: 10px; padding: 18px 18px 16px; position: relative; margin: 12px 0; }
   .slip::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; border-bottom: 2px dashed var(--rule); }
   .slip.link { display: block; color: inherit; text-decoration: none; }
   .claim { font: 700 21px/1.3 var(--serif); margin: 0 0 10px; letter-spacing: -.01em; }
-  .meta { font: 13px var(--mono); color: var(--mute); display: flex; gap: 10px; flex-wrap: wrap; }
+  h1.claim { font: 700 21px/1.3 var(--serif); letter-spacing: -.01em; margin: 0 0 10px; }
+  .meta { font: 13px var(--mono); color: var(--mute); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .chip { border: 1px solid var(--edge); border-radius: 999px; padding: 2px 10px; font: 13px var(--mono); color: var(--mute); background: var(--paper); }
   .chip.route { color: var(--ink); border-color: var(--ink); }
+  .chip.warn { color: var(--warn); border-color: var(--warn); } .chip.win { color: var(--yes-fg); border-color: var(--yes-fg); } .chip.loss { color: var(--no-fg); border-color: var(--no-fg); }
 
   .bar { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; border: 1.5px solid var(--ink); font: 700 13px var(--mono); }
   .bar > div { display: flex; align-items: center; padding: 0 10px; color: #fff; white-space: nowrap; }
   .bar .y { background: var(--yes); } .bar .n { background: var(--no); justify-content: flex-end; }
   .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
-  .side { border: 1.5px solid var(--ink); border-radius: 8px; padding: 10px 12px; background: var(--paper); text-align: left; min-height: 64px;
+  .side, label.opt { border: 1.5px solid var(--ink); border-radius: 8px; padding: 10px 12px; background: var(--paper); text-align: left; min-height: 64px;
     color: var(--ink); display: block; font: inherit; cursor: pointer; }
-  .side b { font: 700 13px var(--mono); display: block; }
+  .side b, label.opt b { font: 700 13px var(--mono); display: block; }
   .side span { font: 700 24px var(--mono); }
-  .side[aria-pressed=true].yes { background: var(--yes); color: #fff; }
-  .side[aria-pressed=true].no { background: var(--no); color: #fff; }
-  
+  .side[aria-pressed=true].yes, label.opt.yes:has(input:checked) { background: var(--yes); color: #fff; }
+  .side[aria-pressed=true].no, label.opt.no:has(input:checked) { background: var(--no); color: #fff; }
+  label.opt { display: flex; align-items: center; } label.opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .sr { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  fieldset { border: 0; margin: 0; padding: 0; } legend { padding: 0; }
+
   .stake { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--ink); border-radius: 8px; padding: 0 12px; background: var(--paper); }
-  .stake span { font: 700 20px var(--mono); } .stake input { border: 0; background: transparent; font: 700 22px var(--mono); padding: 12px 0; width: 100%; }
-  .stake input:focus-visible { outline: 0; }
+  .stake span { font: 700 20px var(--mono); } .stake input { border: 0; background: transparent; font: 700 22px var(--mono); padding: 12px 0; width: 100%; color: var(--ink); }
+  .stake input:focus-visible { outline: 0; } .stake:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
   .quick { display: flex; gap: 8px; margin: 8px 0; } .quick button { min-height: 44px; flex: 1; padding: 0; }
   table.sum { width: 100%; border-collapse: collapse; font: 14px var(--mono); margin-top: 10px; }
-  table.sum td { padding: 6px 0; border-top: 1px dashed var(--rule); } table.sum td:last-child { text-align: right; font-weight: 700; }
+  table.sum td { padding: 6px 0; border-top: 1px dashed var(--rule); vertical-align: top; } table.sum td:last-child { text-align: right; font-weight: 700; word-break: break-all; padding-left: 12px; }
 
-  .judge { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 0; border-top: 1px dashed var(--rule); }
-  .judge small { font: 13px var(--mono); color: var(--mute); grid-column: 1 / -1; word-break: break-all; }
-  .verdict { font: 700 13px var(--mono); }
-  .verdict.t { color: var(--yes); } .verdict.f { color: var(--no); } .verdict.w { color: var(--mute); }
-  .frozen { border: 1.5px solid var(--warn); background: #fff6e0; color: #4d3300; border-radius: 8px; padding: 12px 14px; font-size: 15px; }
-  .result { font: 700 40px var(--serif); margin: 6px 0; } .result.t { color: var(--yes); } .result.f { color: var(--no); }
+  .judge { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 0; border-top: 1px dashed var(--rule); color: inherit; text-decoration: none; min-height: 44px; }
+  a.judge:hover .jn { text-decoration: underline; }
+  .judge small { font: 13px var(--mono); color: var(--mute); grid-column: 1 / -1; overflow-wrap: anywhere; }
+  .verdict { font: 700 13px var(--mono); } .verdict.t { color: var(--yes-fg); } .verdict.f { color: var(--no-fg); } .verdict.w { color: var(--mute); }
+  .frozen { border: 1.5px solid var(--warn); background: var(--warnbg); color: var(--warntext); border-radius: 8px; padding: 12px 14px; font-size: 15px; margin: 12px 0; }
+  .frozen button, .frozen .btn { margin-top: 8px; min-height: 44px; }
+  .result { font: 700 40px var(--serif); margin: 6px 0; } .result.t { color: var(--yes-fg); } .result.f { color: var(--no-fg); }
   .note { font-size: 14px; color: var(--mute); margin-top: 10px; }
+  .hint { font-size: 14px; color: var(--mute); margin: 6px 0 0; }
   nav.crumbs { font: 14px var(--mono); margin: 0; } nav.crumbs a { color: var(--mute); display: inline-flex; align-items: center; min-height: 44px; padding-right: 16px; }
-  .linkbtn { min-height: 44px; background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 0 2px; font: inherit; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  h1.claim { font: 700 21px/1.3 var(--serif); letter-spacing: -.01em; margin: 0 0 10px; }
-  main:focus { outline: 0; }
-  a { color: var(--ink); text-underline-offset: 3px; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--paper);
-    padding: 12px 16px; border-radius: 8px; font: 14px var(--mono); max-width: 90vw; }
-  @media (prefers-reduced-motion: no-preference) { .bar > div { transition: flex-basis .25s; } }
+    padding: 12px 16px; border-radius: 8px; font: 14px var(--mono); max-width: 90vw; z-index: 10; }
+  footer { margin-top: 36px; border-top: 1px dashed var(--edge); padding-top: 8px; display: flex; gap: 16px; flex-wrap: wrap; font: 14px var(--mono); }
+  footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mute); }
+  ol.steps { padding-left: 1.3em; margin: 8px 0; } ol.steps li, ul.plain li { margin: 8px 0; } ul.plain { padding-left: 1.2em; margin: 8px 0; }
+  .prose p { margin: 8px 0; }
+  code.msg { display: block; font: 13px var(--mono); background: var(--paper); border: 1px dashed var(--edge); border-radius: 6px; padding: 8px 10px; word-break: break-all; margin: 6px 0; }
+  .skel { height: 150px; border-radius: 10px; margin: 12px 0; background: var(--rule); opacity: .55; }
+  @media (prefers-reduced-motion: no-preference) { .skel { animation: pulse 1.2s ease-in-out infinite; } }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .card-share { background: var(--card); border: 1.5px solid var(--ink); border-radius: 14px; padding: 20px; margin: 12px 0; }
+  .card-share .brand { font: 700 14px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .card-share .claim { font-size: 24px; }
+
+  dialog { border: 1.5px solid var(--ink); border-radius: 12px; padding: 20px; background: var(--card); color: var(--ink); width: calc(100% - 24px); max-width: 440px; }
+  dialog::backdrop { background: rgba(10,9,6,.6); }
+  dialog h2 { margin: 0 0 8px; font-size: 22px; }
+  .spin { width: 28px; height: 28px; border: 3px solid var(--rule); border-top-color: var(--ink); border-radius: 50%; margin: 12px 0; }
+  @media (prefers-reduced-motion: no-preference) { .spin { animation: sp 0.9s linear infinite; } .bar > div { transition: flex-basis .25s; } }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .compare > div { border: 1.5px solid var(--ink); border-radius: 8px; padding: 10px 12px; background: var(--paper); font: 14px var(--mono); }
+  .compare b { display: block; font-size: 20px; }
+  details.proto { margin-top: 20px; border: 1.5px dashed var(--edge); border-radius: 8px; padding: 0 12px; font: 14px var(--mono); }
+  details.proto summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--mute); }
+  details.proto label { display: flex; align-items: center; gap: 8px; min-height: 44px; flex-wrap: wrap; } details.proto select { min-height: 40px; font: 14px var(--mono); max-width: 100%; }
+
+  #view.narrow { max-width: 560px; margin: 0 auto; }
+  @media (min-width: 900px) {
+    .wrap { max-width: 1040px; padding: 0 32px 64px; }
+    h1 { font-size: 38px; }
+    #view.wide .cols { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 36px; align-items: start; }
+    #view.wide .col-b { position: sticky; top: 16px; }
+    #view.wide .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+    #view.wide .grid .slip { margin: 8px 0 14px; }
+    footer { margin-top: 56px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <a class="logo" href="#home">Put Up</a>
-    <span class="net" role="status">devnet · test money</span>
+    <div id="wallet-slot"></div>
   </header>
+  <div class="strip"><a href="#bets">My bets</a><a href="#how">How it works</a><span class="net" role="status">devnet · test money</span></div>
   <main id="view" tabindex="-1"></main>
+  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#home">Home</a></footer>
+  <details class="proto"><summary>Prototype controls (not part of the product)</summary>
+    <label>Next transaction: <select id="p-next"><option value="ok">succeeds</option><option value="moved">price moves first</option><option value="rejected">rejected in wallet</option><option value="fail">fails on network</option></select></label>
+    <label><input type="checkbox" id="p-wrong"> Wallet is on the wrong network</label>
+    <label>Home list: <select id="p-list"><option value="ok">loaded</option><option value="loading">loading</option><option value="empty">empty</option><option value="error">failed to load</option></select></label>
+    <label>Pasted link: <select id="p-draft"><option value="ok">gives a claim</option><option value="fetchfail">cannot be opened</option><option value="noclaim">has no claim</option><option value="exists">already has a market</option><option value="routed">trades on Kalshi</option></select></label>
+  </details>
 </div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script>
-// ---- Mock data (no backend yet) -------------------------------------------------
+// ---- Mock data (no backend yet) -----------------------------------------------
+const J = (name, provider, v, sig) => ({ name, provider, v, sig });
 const MARKETS = {
-  1: { id: 1, claim: "Tether holds more than $120B in US Treasury bills.", by: "30 Dec 2026", route: "new", source: "tether.io attestation, Q3 2026",
-       yes: 380, no: 620, status: "open" },
-  2: { id: 2, claim: "The 2026 NEAR Hackathon grand prize will be announced before 12 Dec.", by: "5 Dec 2026", route: "new", source: "nearhackathon.com",
-       yes: 500, no: 500, status: "resolving",
-       judges: [ { name: "Judge A", provider: "Provider 1", v: "TRUE", sig: "ed25519:9f2c…41ab" },
-                 { name: "Judge B", provider: "Provider 2", v: "TRUE", sig: "ed25519:c710…08de" },
-                 { name: "Judge C", provider: "Provider 3", v: null } ], need: 2, srcHash: "sha256:4be1…d903", bond: 5 },
-  3: { id: 3, claim: "Solana processed more than 100 million transactions in a single day in November 2026.", by: "30 Nov 2026", route: "kalshi",
-       source: "Kalshi market KXSOLTX-26NOV", yes: 90, no: 910, status: "settled", result: "TRUE" },
+  1: { id: 1, claim: "Tether holds more than $120B in US Treasury bills.", by: "30 Dec 2026", source: "tether.io attestation, Q3 2026", yes: 380, no: 620, status: "open" },
+  2: { id: 2, claim: "The 2026 NEAR Hackathon grand prize will be announced before 12 Dec.", by: "5 Dec 2026", source: "nearhackathon.com", yes: 500, no: 500, status: "resolving",
+       judges: [J("Judge A", "Provider 1", "TRUE", "ed25519:9f2c…41ab"), J("Judge B", "Provider 2", "TRUE", "ed25519:c710…08de"), J("Judge C", "Provider 3", null)], need: 2, srcHash: "sha256:4be1…d903", bond: 5 },
+  3: { id: 3, claim: "Solana processed more than 100 million transactions in a single day in November 2026.", by: "30 Nov 2026", source: "Kalshi market KXSOLTX-26NOV", yes: 90, no: 910, status: "settled", result: "TRUE", via: "kalshi" },
+  4: { id: 4, claim: "Bitcoin closed above $90,000 on 30 Nov 2026.", by: "30 Nov 2026", source: "CoinGecko daily close", yes: 400, no: 600, status: "ended" },
+  5: { id: 5, claim: "More than 20 validators ran the new client by 3 Dec 2026.", by: "3 Dec 2026", source: "validator dashboard, 3 Dec snapshot", yes: 500, no: 500, status: "disputed",
+       judges: [J("Judge A", "Provider 1", "TRUE", "ed25519:1a77…c3f0"), J("Judge B", "Provider 1", "TRUE", "ed25519:b2d4…7e19"), J("Judge C", "Provider 2", "FALSE", "ed25519:55e0…a8b2")], need: 2, srcHash: "sha256:91ac…07be", bond: 5, minBond: 10 },
+  6: { id: 6, claim: "The Put Up test pool passed $1,000 in volume by 1 Dec 2026.", by: "1 Dec 2026", source: "Put Up judges", yes: 700, no: 300, status: "settled", result: "FALSE", via: "judges", srcHash: "sha256:e402…5a1c",
+       judges: [J("Judge A", "Provider 1", "FALSE", "ed25519:07be…d412"), J("Judge B", "Provider 2", "FALSE", "ed25519:8c19…3f66"), J("Judge C", "Provider 3", "TRUE", "ed25519:f3a0…92cd")] },
 };
-const POOL_DECIMALS = 100;
+// Demo state. Bets belong to the demo wallet, so they only show once it is connected.
+const S = { wallet: null, wrong: false, next: "ok", list: "ok", draft: "ok",
+  bets: [ { m: 2, side: "YES", stake: 5, payout: 8.06, redeemed: false }, { m: 3, side: "YES", stake: 5, payout: 5.49, redeemed: false },
+          { m: 5, side: "NO", stake: 10, payout: 14.2, redeemed: false }, { m: 6, side: "NO", stake: 5, payout: 6.1, redeemed: false } ] };
+const WALLETS = ["Phantom", "Solflare", "Test wallet (devnet)"];
+const SHARE_URL = (id) => "putup.example/market/" + id;
 
-// ---- Pricing, same shape as crates/fpmm (floor/ceil in the pool's favour) --------
-function priceYes(m) { return m.no / (m.yes + m.no); }
+// ---- Pricing, same shape as crates/fpmm -----------------------------------------
+const priceYes = (m) => m.no / (m.yes + m.no);
 function quoteBuy(m, side, amount) {
   const mine = side === "YES" ? m.yes : m.no, other = side === "YES" ? m.no : m.yes;
   const newOther = other + amount, newMine = Math.ceil((mine * other) / newOther);
   return Math.floor((mine + amount - newMine) * 100) / 100;
 }
 
-// ---- Views ------------------------------------------------------------------
+// ---- Helpers --------------------------------------------------------------------
 const $ = (s) => document.querySelector(s);
-const view = $("#view");
+const view = $("#view"), dlg = $("#sheet");
 const pct = (x) => Math.round(x * 100);
+const usd = (n) => "$" + n.toFixed(2);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const word = (side) => (side === "YES" ? "TRUE" : "FALSE");
+let timer; function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 3200); }
+const back = `<nav class="crumbs"><a href="#home">← back</a></nav>`;
+const backTo = (h, t) => `<nav class="crumbs"><a href="${h}">← ${t}</a></nav>`;
 
 function bar(m) {
   const y = pct(priceYes(m));
-  return `<div class="bar" role="img" aria-label="TRUE ${y} cents, FALSE ${100 - y} cents">
-    <div class="y" style="flex-basis:${y}%">TRUE ${y}¢</div><div class="n" style="flex-basis:${100 - y}%">FALSE ${100 - y}¢</div></div>`;
+  return `<div class="bar" role="img" aria-label="TRUE ${y} cents, FALSE ${100 - y} cents"><div class="y" style="flex-basis:${y}%">TRUE ${y}¢</div><div class="n" style="flex-basis:${100 - y}%">FALSE ${100 - y}¢</div></div>`;
 }
 function stateChip(m) {
-  return m.status === "open" ? `<span class="chip">open</span>` : m.status === "resolving" ? `<span class="chip" style="color:var(--warn);border-color:var(--warn)">frozen</span>`
-    : `<span class="chip">settled · ${m.result.toLowerCase()}</span>`;
+  return m.status === "open" ? `<span class="chip">open</span>` : m.status === "ended" ? `<span class="chip warn">betting closed</span>`
+    : m.status === "resolving" ? `<span class="chip warn">frozen</span>` : m.status === "disputed" ? `<span class="chip warn">no ruling yet</span>` : `<span class="chip">settled · ${m.result.toLowerCase()}</span>`;
+}
+const myBet = (m) => (S.wallet ? S.bets.find((b) => b.m === m.id) : null);
+const connectPrompt = (text) => `<div class="frozen">${esc(text)}<br><button id="connect-inline">Connect a wallet</button></div>`;
+function wireConnectInline() { const b = $("#connect-inline"); if (b) b.onclick = () => openConnect(); }
+const netBanner = () => (S.wallet && S.wrong ? `<div class="frozen" role="alert"><b>Wrong network.</b> Your wallet is on mainnet. This app is on devnet, so nothing is sent until you switch.<br><button id="switch-net">Switch to devnet</button></div>` : "");
+function wireNet(after) { const b = $("#switch-net"); if (b) b.onclick = () => { S.wrong = false; $("#p-wrong").checked = false; after(); }; }
+function judgesBlock(m) {
+  const got = m.judges.filter((j) => j.v).length;
+  return `<div class="label">Judges · ${got} of ${m.judges.length} answered · ${m.need || 2} matching needed from different providers</div>` + m.judges.map((j, i) => {
+    const inner = `<span class="jn">${esc(j.name)} <span class="chip">${esc(j.provider)}</span></span><span class="verdict ${j.v === "TRUE" ? "t" : j.v === "FALSE" ? "f" : "w"}">${j.v || "waiting…"}</span>
+      <small>${j.sig ? "signature " + esc(j.sig) + " · checked on chain · details →" : "no answer yet"}</small>`;
+    return j.v ? `<a class="judge" href="#judge-${m.id}-${i}">${inner}</a>` : `<div class="judge">${inner}</div>`;
+  }).join("");
 }
 
+// ---- Sheet (dialog): connect, wallet, and transaction steps ---------------------
+let timers = [], step = "";
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+function openSheet(html) {
+  dlg.innerHTML = html; if (!dlg.open) dlg.showModal();
+  const f = dlg.querySelector("[data-focus]") || dlg.querySelector("button, a"); (f || dlg).focus();
+}
+function closeSheet() { clearTimers(); step = ""; if (dlg.open) dlg.close(); }
+dlg.addEventListener("cancel", (e) => { if (step === "pending") e.preventDefault(); else clearTimers(); });
+dlg.addEventListener("close", () => { clearTimers(); step = ""; });
+const head = (t) => `<h2 id="sheet-title" tabindex="-1" data-focus>${t}</h2>`;
+
+let onWallet = () => route();
+function openConnect() {
+  step = "connect";
+  openSheet(`${head("Connect a wallet")}<p class="note" style="margin-top:0">You only need a wallet to bet or redeem. Browsing is free.</p>
+    ${WALLETS.map((w, i) => `<button class="ghost block" data-i="${i}">${w}</button>`).join("")}
+    <div class="btnrow"><button class="linkbtn" id="sh-close">Not now</button></div>`);
+  $("#sh-close").onclick = closeSheet;
+  dlg.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => {
+    const name = WALLETS[+b.dataset.i]; step = "connecting";
+    openSheet(`${head("Connecting…")}<div class="spin" aria-hidden="true"></div><p role="status">Approve the connection in ${esc(name)}.</p><div class="btnrow"><button class="ghost" id="sh-close">Cancel</button></div>`);
+    $("#sh-close").onclick = closeSheet;
+    later(() => { S.wallet = { name, addr: "7xK2…9fQ", usdc: 25 }; closeSheet(); renderHeader(); onWallet(); toast("Connected. 25.00 test USDC in this wallet."); }, 900);
+  }));
+}
+function openWallet() {
+  step = "wallet";
+  openSheet(`${head("Your wallet")}<table class="sum"><tr><td>Wallet</td><td>${esc(S.wallet.name)}</td></tr><tr><td>Address</td><td>${S.wallet.addr}</td></tr><tr><td>Balance</td><td>${usd(S.wallet.usdc)} test USDC</td></tr><tr><td>Network</td><td>${S.wrong ? "mainnet (wrong)" : "devnet"}</td></tr></table>
+    <div class="btnrow"><button class="ghost" id="sh-disc">Disconnect</button><button id="sh-close">Close</button></div>`);
+  $("#sh-close").onclick = closeSheet;
+  $("#sh-disc").onclick = () => { S.wallet = null; closeSheet(); renderHeader(); onWallet(); toast("Wallet disconnected."); };
+}
+function renderHeader() {
+  $("#wallet-slot").innerHTML = S.wallet ? `<button class="ghost small" id="wbtn" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}">${S.wallet.addr} · ${usd(S.wallet.usdc)}</button>` : `<button class="small" id="wbtn">Connect</button>`;
+  $("#wbtn").onclick = () => (S.wallet ? openWallet() : openConnect());
+}
+
+/** One transaction as steps: [price moved] -> sign in wallet -> sending -> done or not sent. */
+function runTx(o) {
+  const rows = `<table class="sum">${o.rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
+  const reset = () => { S.next = "ok"; $("#p-next").value = "ok"; };
+  const fail = (msg) => {
+    step = "failed";
+    openSheet(`${head("Not sent")}<p role="status">${esc(msg)}</p><p class="note">Your money did not move.</p><div class="btnrow"><button id="sh-retry">Try again</button><button class="ghost" id="sh-close">Close</button></div>`);
+    $("#sh-retry").onclick = start; $("#sh-close").onclick = closeSheet;
+  };
+  const done = () => {
+    step = "done"; o.apply(); renderHeader(); route();
+    openSheet(`${head("Done")}<p role="status">${esc(o.doneText)}</p><p class="note">Transaction 4kP2…9aXq on devnet. The real app links this to an explorer.</p>
+      <div class="btnrow">${(o.links || []).map((l) => `<a class="btn" href="${l.href}">${esc(l.label)}</a>`).join("")}<button class="ghost" id="sh-close">Close</button></div>`);
+    $("#sh-close").onclick = closeSheet; dlg.querySelectorAll("a.btn").forEach((a) => (a.onclick = closeSheet));
+  };
+  const pend = () => {
+    step = "pending";
+    openSheet(`${head("Sending…")}<div class="spin" aria-hidden="true"></div><p role="status">Waiting for Solana to confirm. This usually takes a few seconds. Do not close this page.</p>`);
+    later(() => { if (S.next === "fail") { reset(); return fail("The network was too busy and dropped it."); } done(); }, 1300);
+  };
+  const sign = () => {
+    step = "signing";
+    openSheet(`${head("Confirm in your wallet")}<div class="spin" aria-hidden="true"></div><p role="status">${esc(o.title)}</p>${rows}<div class="btnrow"><button class="ghost" id="sh-close">Cancel</button></div>`);
+    $("#sh-close").onclick = closeSheet;
+    later(() => { if (S.next === "rejected") { reset(); return fail("You cancelled in your wallet."); } pend(); }, 1100);
+  };
+  const start = () => {
+    if (S.next === "moved" && o.moved) {
+      step = "moved";
+      openSheet(`${head("The price moved")}<p>It changed while you were deciding. Check it before you sign.</p>
+        <div class="compare"><div>You were quoted<b>${esc(o.moved.from[0])}</b>pays ${esc(o.moved.from[1])}</div><div>Now<b>${esc(o.moved.to[0])}</b>pays ${esc(o.moved.to[1])}</div></div>
+        <div class="btnrow"><button id="sh-accept">Accept new price</button><button class="ghost" id="sh-close">Cancel</button></div>`);
+      $("#sh-close").onclick = closeSheet; $("#sh-accept").onclick = () => { reset(); sign(); };
+    } else sign();
+  };
+  start();
+}
+
+// ---- Screens --------------------------------------------------------------------
+function marketCard(m) { return `<a class="slip link" href="#market-${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}<div class="meta">${stateChip(m)}<span>settles ${esc(m.by)}</span></div></a>`; }
 function home() {
-  view.innerHTML = `
+  onWallet = route; view.className = "wide";
+  const list = S.list === "loading" ? `<div aria-busy="true" aria-label="Loading bets"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`
+    : S.list === "error" ? `<div class="frozen" role="alert"><b>Couldn't load the list.</b> Check your connection and try again.<br><button id="retry">Try again</button></div>`
+    : S.list === "empty" ? `<div class="slip"><p class="claim" style="margin:0 0 6px">Nothing is being bet on yet.</p><p class="note" style="margin:0">Paste the first claim above.</p></div>`
+    : `<div class="grid">${Object.values(MARKETS).map(marketCard).join("")}</div>`;
+  view.innerHTML = `<div class="cols"><div class="col-a">
     <h1>Read something you doubt? Put money on it.</h1>
-    <p class="lede">Paste a link or type a claim. Pick true or false. It settles on a date.</p>
+    <p class="lede">Paste a link or type a claim. Pick true or false. It settles on a date. <a href="#how">How it works</a></p>
     <form id="paste"><label class="label" for="src">Link or claim</label>
-      <input id="src" type="text" inputmode="url" placeholder="https://… or type a claim" autocomplete="off">
-      <button class="block" type="submit">Continue</button></form>
-    <div class="label">Betting now</div>
-    ${Object.values(MARKETS).map((m) => `
-      <a class="slip link" href="#market-${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}
-        <div class="meta">${stateChip(m)}<span>settles ${esc(m.by)}</span></div></a>`).join("")}`;
-  $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); draftInput = v; location.hash = "#check"; };
+      <input id="src" type="text" inputmode="url" placeholder="https://… or type a claim" autocomplete="off"><button class="block" type="submit">Continue</button></form></div>
+    <div class="col-b"><div class="label">Betting now</div>${list}</div></div>`;
+  $("#paste").onsubmit = (e) => { e.preventDefault(); draftInput = $("#src").value.trim(); location.hash = "#check"; };
+  const r = $("#retry"); if (r) r.onclick = () => { S.list = "ok"; $("#p-list").value = "ok"; home(); };
 }
 
 function checkable(t) {
@@ -146,108 +311,291 @@ function checkable(t) {
   return "";
 }
 function draft(q) {
-  const isLink = /^https?:\/\//.test(q || "");
-  const text = isLink ? "Tether holds more than $120B in US Treasury bills." : (q || "");
-  view.innerHTML = `
-    <nav class="crumbs"><a href="#home">← back</a></nav>
-    <h1>Check the claim</h1>
-    <p class="lede">${isLink ? "We pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>
-    <label class="label" for="claim">Claim</label>
-    <textarea id="claim" aria-describedby="warn">${esc(text)}</textarea>
-    <p id="warn" class="note" role="status"></p>
+  onWallet = route; view.className = "narrow";
+  const isLink = /^https?:\/\//.test(q || ""), mode = S.draft;
+  if (mode === "exists") {
+    view.innerHTML = `${back}<h1>Already open</h1><p class="lede">Someone already opened this claim, so there is nothing to create. You can bet on the existing market.</p>${marketCard(MARKETS[1])}
+      <a class="btn block" href="#market-1">Go to the market</a>`;
+    return;
+  }
+  const text = (mode === "fetchfail" || mode === "noclaim") ? "" : isLink ? "Tether holds more than $120B in US Treasury bills." : (q || "");
+  const banner = mode === "fetchfail" ? `<div class="frozen" role="alert"><b>We couldn't open that link.</b> The site refused or took too long. Paste the claim as text instead, or <button class="linkbtn" id="retry-link" style="min-height:44px">try the link again</button>.</div>`
+    : mode === "noclaim" ? `<div class="frozen" role="alert"><b>We found no claim to check on that page.</b> Write one below, with a number or a date.</div>` : "";
+  const where = mode === "routed"
+    ? `<div class="slip"><span class="chip route">Already trading on Kalshi</span><p class="claim" style="font-size:18px;margin:10px 0 4px">KXUSDTB-26DEC</p>
+        <div class="bar" role="img" aria-label="TRUE 64 cents, FALSE 36 cents"><div class="y" style="flex-basis:64%">TRUE 64¢</div><div class="n" style="flex-basis:36%">FALSE 36¢</div></div>
+        <p class="note">A matching market exists, so we don't open a second pool. You'd trade there, and its result settles your bet.</p></div>`
+    : `<div class="slip"><span class="chip route">New market</span><p class="note">No matching Kalshi or Polymarket market found, so this opens on Put Up.</p></div>`;
+  view.innerHTML = `${back}<h1>Check the claim</h1>${banner}
+    <p class="lede">${isLink && mode === "ok" ? "We pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>
+    <label class="label" for="claim">Claim</label><textarea id="claim" aria-describedby="warn">${esc(text)}</textarea><p id="warn" class="note" role="status"></p>
     <label class="label" for="by">Settles on</label><input id="by" type="date" value="2026-12-30" min="2026-12-06">
-    <div class="label">Where it trades</div>
-    <div class="slip"><span class="chip route">New market</span>
-      <p class="note">No matching Kalshi or Polymarket market found, so this opens on Put Up. If one existed, you would be sent there.</p></div>
-    <button class="block" id="open">Open it</button>`;
+    <div class="label">Where it trades</div>${where}
+    <button class="block" id="open">${mode === "routed" ? "Trade it on Kalshi" : "Open it"}</button>`;
   const check = () => { const msg = checkable($("#claim").value); $("#warn").textContent = msg; $("#open").disabled = !!msg; };
   $("#claim").oninput = check; check();
-  $("#open").onclick = () => { location.hash = "#market-1"; toast("Mock: opened market 1"); };
+  const rl = $("#retry-link"); if (rl) rl.onclick = () => { S.draft = "ok"; $("#p-draft").value = "ok"; draft(q); };
+  $("#open").onclick = () => { if (mode === "routed") return toast("Mock: this opens the Kalshi market in a new tab."); location.hash = "#market-1"; toast("Mock: opened market 1"); };
 }
 
 function market(m) {
   if (m.status === "resolving") return resolving(m);
+  if (m.status === "disputed") return disputed(m);
   if (m.status === "settled") return settled(m);
+  if (m.status === "ended") return ended(m);
+  view.className = "wide";
   let side = "YES", stake = 5;
   const y = pct(priceYes(m));
-  view.innerHTML = `
-    <nav class="crumbs"><a href="#home">← back</a></nav>
-    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1>
-      <div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
+  view.innerHTML = `<div class="cols"><div class="col-a">${back}
+    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
+    <div class="btnrow" style="margin-top:0"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>
+    <p class="note">When the date passes, anyone can ask for a ruling. Three judges read the source and answer. <a href="#how">How it works</a></p></div>
+    <div class="col-b"><div id="net"></div>
     <div class="sides" role="group" aria-label="Pick a side">
-      <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${y}¢</span></button>
-      <button class="side no" data-s="NO"><b>▼ FALSE</b><span>${100 - y}¢</span></button></div>
+      <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${y}¢</span></button><button class="side no" data-s="NO"><b>▼ FALSE</b><span>${100 - y}¢</span></button></div>
     <label class="label" for="amt">Your stake</label>
     <div class="stake"><span aria-hidden="true">$</span><input id="amt" type="text" inputmode="decimal" value="${stake}" aria-describedby="amt-note"></div>
-    <p id="amt-note" class="note" style="margin:6px 0 0" role="status"></p>
+    <p id="amt-note" class="hint" role="status"></p>
     <div class="quick">${[1, 5, 10, 25].map((v) => `<button class="ghost" data-v="${v}">$${v}</button>`).join("")}</div>
     <table class="sum" id="sum"></table>
     <button class="block" id="bet"></button>
-    <p class="note">Wallet connects when you press the button. <button class="linkbtn" id="burner">Try with a test wallet</button></p>`;
-  // Update the changing parts in place. Never re-render the page while the user is typing or has focus here.
+    <p class="note">${S.wallet ? "" : "Wallet connects when you press the button. "}<button class="linkbtn" id="burner">${S.wallet ? "How is the payout worked out?" : "Try with a test wallet"}</button></p></div></div>`;
+  let quote = null;
   const update = () => {
+    $("#net").innerHTML = netBanner(); wireNet(update);
     view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
-    const word = side === "YES" ? "TRUE" : "FALSE", bet = $("#bet");
+    const bet = $("#bet"), w = word(side);
     if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; return; }
-    const fee = Math.round(stake * 0.01 * 100) / 100, shares = quoteBuy(m, side, stake - fee);
-    $("#sum").innerHTML = `<tr><td>You put up</td><td>$${stake.toFixed(2)}</td></tr><tr><td>Fee</td><td>$${fee.toFixed(2)}</td></tr>
-      <tr><td>Average price</td><td>${Math.round((stake / shares) * 100)}¢</td></tr>
-      <tr><td>Pays out if ${word.toLowerCase()}</td><td>$${shares.toFixed(2)}</td></tr><tr><td>Profit if ${word.toLowerCase()}</td><td>$${(shares - stake).toFixed(2)}</td></tr>`;
-    bet.disabled = false; bet.textContent = `Put up $${stake.toFixed(2)} on ${word}`;
+    const fee = Math.round(stake * 0.01 * 100) / 100, shares = quoteBuy(m, side, stake - fee), avg = stake / shares;
+    quote = { shares, avg, fee };
+    $("#sum").innerHTML = `<tr><td>You put up</td><td>${usd(stake)}</td></tr><tr><td>Fee</td><td>${usd(fee)}</td></tr><tr><td>Average price</td><td>${Math.round(avg * 100)}¢</td></tr>
+      <tr><td>Pays out if ${w.toLowerCase()}</td><td>${usd(shares)}</td></tr><tr><td>Profit if ${w.toLowerCase()}</td><td>${usd(shares - stake)}</td></tr>`;
+    const short = S.wallet && stake > S.wallet.usdc;
+    $("#amt-note").textContent = short ? `You have ${usd(S.wallet.usdc)} in this wallet. Lower the stake.` : $("#amt-note").dataset.err || "";
+    bet.disabled = !!short || !!(S.wallet && S.wrong);
+    bet.textContent = short ? "Not enough balance" : `Put up ${usd(stake)} on ${w}`;
   };
   view.querySelectorAll(".side").forEach((b) => (b.onclick = () => { side = b.dataset.s; update(); }));
-  view.querySelectorAll(".quick button").forEach((b) => (b.onclick = () => { stake = +b.dataset.v; $("#amt").value = stake; $("#amt-note").textContent = ""; update(); }));
+  view.querySelectorAll(".quick button").forEach((b) => (b.onclick = () => { stake = +b.dataset.v; $("#amt").value = stake; $("#amt-note").dataset.err = ""; update(); }));
   $("#amt").oninput = (e) => {
-    const v = parseFloat(e.target.value.replace(",", "."));
-    $("#amt-note").textContent = e.target.value && !(v > 0 && v <= 1000) ? "Enter an amount from $0.01 to $1,000." : "";
-    stake = v > 0 && v <= 1000 ? v : 0; update();
+    const v = parseFloat(e.target.value.replace(",", ".")), ok = v > 0 && v <= 1000;
+    $("#amt-note").dataset.err = e.target.value && !ok ? "Enter an amount from $0.01 to $1,000." : ""; stake = ok ? v : 0; update();
   };
-  $("#bet").onclick = () => toast("Mock: wallet would open here");
-  $("#burner").onclick = () => toast("Mock: test wallet funded with 25 test USDC");
+  $("#bet").onclick = () => {
+    if (!S.wallet) return openConnect();
+    const w = word(side), moveTo = Math.min(99, Math.round(quote.avg * 100) + 3), newPay = quote.shares * (quote.avg / (moveTo / 100));
+    runTx({ title: `Put up ${usd(stake)} on ${w}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You put up", usd(stake)], ["Pays out if " + w.toLowerCase(), usd(quote.shares)]],
+      moved: { from: [`${Math.round(quote.avg * 100)}¢`, usd(quote.shares)], to: [`${moveTo}¢`, usd(newPay)] },
+      apply: () => { S.wallet.usdc -= stake; S.bets.push({ m: m.id, side, stake, payout: S.next === "moved" ? newPay : quote.shares, redeemed: false }); },
+      doneText: `You put up ${usd(stake)} on ${w}. It pays ${usd(quote.shares)} if it is ${w.toLowerCase()}.`, links: [{ label: "See my bets", href: "#bets" }, { label: "Share this claim", href: "#share-" + m.id }] });
+  };
+  $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect());
   update();
 }
 
+function ended(m) {
+  onWallet = route; view.className = "narrow";
+  view.innerHTML = `${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>was due ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
+    <div class="frozen"><b>Betting is closed.</b> The settle date has passed and nobody has asked for a ruling yet. Anyone can.<br><a class="btn" href="#challenge-${m.id}" style="margin-top:8px">Ask for a ruling</a></div>
+    <p class="note">Asking means putting up a bond, naming what you say happened, and linking the page that shows it. Three judges then read that page.</p>`;
+}
+
+function positionBlock(m) {
+  const bet = myBet(m);
+  return `<div class="label">Your position</div>` + (S.wallet ? (bet ? `<table class="sum"><tr><td>Staked</td><td>${usd(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Pays if ${word(bet.side).toLowerCase()}</td><td>${usd(bet.payout)}</td></tr></table>`
+    : `<p class="note" style="margin-top:0">You have no bet on this one.</p>`) : connectPrompt("Connect your wallet to see your position."));
+}
 function resolving(m) {
-  const got = m.judges.filter((j) => j.v).length;
-  view.innerHTML = `
-    <nav class="crumbs"><a href="#home">← back</a></nav>
-    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>settled by ruling</span></div></div>
-    <div class="frozen"><b>Trading is paused.</b> A challenge is open. Your bets are safe and you can see them below.</div>
-    <div class="label">Your position</div><table class="sum"><tr><td>Staked</td><td>$5.00 on TRUE</td></tr><tr><td>Pays if true</td><td>$8.06</td></tr></table>
-    <div class="label">Judges · ${got} of ${m.judges.length} answered · ${m.need} matching needed</div>
-    ${m.judges.map((j) => `<div class="judge"><span>${esc(j.name)} <span class="chip">${esc(j.provider)}</span></span>
-      <span class="verdict ${j.v === "TRUE" ? "t" : j.v === "FALSE" ? "f" : "w"}">${j.v || "waiting…"}</span>
-      <small>${j.sig ? "signature " + esc(j.sig) + " · checked on chain" : "no answer yet"}</small></div>`).join("")}
-    <div class="label">What they read</div>
-    <p class="note" style="margin-top:0">Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>. Each judge signs this fingerprint with its answer.</p>
-    <p class="note">The challenger put up a $${m.bond} bond. If the ruling goes against them, it is paid to the other side.</p>`;
+  onWallet = route; view.className = "narrow";
+  view.innerHTML = `${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>settled by ruling</span></div></div>
+    <div class="frozen"><b>Trading is paused.</b> A challenge is open. Your bets are safe.</div>${positionBlock(m)}${judgesBlock(m)}
+    <div class="label">What they read</div><p class="note" style="margin-top:0">Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>. Each judge signs this fingerprint with its answer.</p>
+    <p class="note">The challenger put up a ${usd(m.bond)} bond. If the ruling goes against them, it is paid to the other side. <a href="#how">More</a></p>`;
+  wireConnectInline();
+}
+function disputed(m) {
+  onWallet = route; view.className = "narrow";
+  view.innerHTML = `${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>all judges answered</span></div></div>
+    <div class="frozen" role="status"><b>No ruling yet.</b> A ruling needs two matching answers from different providers. Here two judges agreed, but both are from Provider 1, so it does not count.</div>${positionBlock(m)}${judgesBlock(m)}
+    <div class="label">What happens now</div>
+    <ul class="plain"><li>Bets stay frozen. Nobody can sell or redeem yet.</li><li>Anyone can ask again. A new challenge needs a bond of ${usd(m.minBond)}, double the last one.</li><li>These rules are not final.</li></ul>
+    <a class="btn block" href="#challenge-${m.id}">Ask again with a ${usd(m.minBond)} bond</a>`;
+  wireConnectInline();
 }
 
 function settled(m) {
-  const t = m.result === "TRUE";
-  view.innerHTML = `
-    <nav class="crumbs"><a href="#home">← back</a></nav>
-    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
-    <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>
-    <p class="note">Settled from the linked Kalshi market, so no Put Up judges were needed.</p>
-    <table class="sum"><tr><td>Your stake</td><td>$5.00 on TRUE</td></tr><tr><td>Payout</td><td>$5.49</td></tr></table>
-    <button class="block" id="redeem">Redeem $5.49</button>`;
-  $("#redeem").onclick = () => toast("Mock: wallet would open here");
+  onWallet = route; view.className = "narrow";
+  const t = m.result === "TRUE", bet = myBet(m), won = bet && word(bet.side) === m.result;
+  let money = "";
+  if (!S.wallet) money = connectPrompt("Connect your wallet to see whether you had a bet and to redeem it.");
+  else if (!bet) money = `<p class="note">You have no bet on this one.</p>`;
+  else money = `<table class="sum"><tr><td>Your stake</td><td>${usd(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Payout</td><td>${won ? usd(bet.payout) : "$0.00"}</td></tr></table>
+      ${won ? (bet.redeemed ? `<button class="block" disabled>Redeemed</button>` : `<button class="block" id="redeem">Redeem ${usd(bet.payout)}</button>`) : `<p class="note">The other side was right. There is nothing to redeem.</p>`}`;
+  const how = m.via === "kalshi" ? `<p class="note">Settled from the linked Kalshi market, so no Put Up judges were needed.</p>`
+    : `<p class="note">Ruled by three judges: ${m.judges.filter((j) => j.v === m.result).length} said ${m.result}. Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>.</p>${judgesBlock(m)}`;
+  view.innerHTML = `${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
+    <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${how}${money}`;
+  wireConnectInline();
+  const r = $("#redeem");
+  if (r) r.onclick = () => runTx({ title: `Redeem ${usd(bet.payout)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You receive", usd(bet.payout)]],
+    apply: () => { S.wallet.usdc += bet.payout; bet.redeemed = true; }, doneText: `${usd(bet.payout)} is back in your wallet.`, links: [{ label: "See my bets", href: "#bets" }] });
 }
 
-// ---- Router ------------------------------------------------------------------
-let timer;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 2600); }
+function judge(m, i) {
+  onWallet = route; view.className = "narrow";
+  const j = m && m.judges && m.judges[i];
+  if (!j || !j.v) return notFound("That judge has not answered yet.");
+  const msg = `putup:v1|${m.id}|${m.srcHash}|n1|${j.v}`;
+  view.innerHTML = `${backTo("#market-" + m.id, "market")}<h1>${esc(j.name)}</h1>
+    <p class="lede"><span class="chip">${esc(j.provider)}</span> answered <b style="color:var(--${j.v === "TRUE" ? "yes" : "no"}-fg)">${j.v}</b> on “${esc(m.claim)}”</p>
+    <div class="label">What was signed</div><code class="msg">${esc(msg)}</code>
+    <table class="sum"><tr><td>Signature</td><td>${esc(j.sig)}</td></tr><tr><td>Checked on chain</td><td>yes</td></tr><tr><td>Source fingerprint</td><td>${esc(m.srcHash)}</td></tr><tr><td>Judge key</td><td>public, listed in the registry</td></tr></table>
+    <div class="label">The judge's note</div><p class="note" style="margin-top:0">“The saved page says this ${j.v === "TRUE" ? "happened" : "did not happen"} before the settle date.” This note is not part of the signed answer.</p>
+    <div class="label">Check it yourself</div>
+    <ol class="steps"><li>Open the source and save the page.</li><li>Hash it. It should match the fingerprint above.</li><li>Verify the signature against the judge's public key.</li></ol>
+    <p class="note">In the prototype these are examples, not real signatures.</p>`;
+}
+
+function bets() {
+  onWallet = route; view.className = "narrow";
+  if (!S.wallet) { view.innerHTML = `<h1>My bets</h1><p class="lede">Your open bets, the ones waiting on judges, and anything ready to redeem.</p>${connectPrompt("Connect a wallet to see your bets.")}`; return wireConnectInline(); }
+  const mine = S.bets.map((b) => ({ b, m: MARKETS[b.m] }));
+  const ready = mine.filter(({ b, m }) => m.status === "settled" && !b.redeemed && word(b.side) === m.result);
+  const wait = mine.filter(({ m }) => m.status === "resolving" || m.status === "disputed"), open = mine.filter(({ m }) => m.status === "open");
+  const rest = mine.filter((x) => ![...ready, ...wait, ...open].includes(x));
+  const card = ({ b, m }) => {
+    const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
+    return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
+      <div class="meta">${res}<span>${usd(b.stake)} on ${word(b.side)}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span></div>
+      ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Redeem ${usd(b.payout)}</button>` : ""}</div>`;
+  };
+  const group = (t, list) => (list.length ? `<div class="label">${t}</div>${list.map(card).join("")}` : "");
+  view.innerHTML = `<h1>My bets</h1><p class="lede">Wallet ${S.wallet.addr} · ${usd(S.wallet.usdc)} test USDC</p>
+    ${mine.length ? group("Ready to redeem", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}`;
+  view.querySelectorAll("[data-redeem]").forEach((btn) => (btn.onclick = () => {
+    const b = S.bets[+btn.dataset.redeem];
+    runTx({ title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
+      apply: () => { S.wallet.usdc += b.payout; b.redeemed = true; }, doneText: `${usd(b.payout)} is back in your wallet.`, links: [] });
+  }));
+}
+
+function challenge(m) {
+  if (!m || (m.status !== "ended" && m.status !== "disputed")) return notFound("There is nothing to challenge here.");
+  onWallet = route; view.className = "narrow";
+  const min = m.status === "disputed" ? m.minBond : 1;
+  let ans = "", url = "", bond = m.status === "disputed" ? m.minBond : 5;
+  const hintText = `If the judges rule against you, the bond is paid to the other side. If they agree with you, you get it back. Minimum ${usd(min)}.`;
+  view.innerHTML = `${back}<h1>${m.status === "disputed" ? "Ask again" : "Ask for a ruling"}</h1><p class="lede">Three judges will read the page you link and answer. You put up a bond to start it.</p>
+    <div class="slip"><p class="claim" style="margin:0">${esc(m.claim)}</p></div><div id="net"></div>
+    <fieldset><legend class="label">What do you say happened?</legend>
+      <div class="sides"><label class="opt yes"><input class="sr" type="radio" name="ans" value="TRUE"><b>▲ It is TRUE</b></label><label class="opt no"><input class="sr" type="radio" name="ans" value="FALSE"><b>▼ It is FALSE</b></label></div></fieldset>
+    <label class="label" for="src">Page that shows it</label><input id="src" type="url" inputmode="url" placeholder="https://…" autocomplete="off" aria-describedby="src-hint">
+    <p id="src-hint" class="hint" role="status"></p>
+    <label class="label" for="bond">Bond</label><div class="stake"><span aria-hidden="true">$</span><input id="bond" type="text" inputmode="decimal" value="${bond}" aria-describedby="bond-hint"></div>
+    <p id="bond-hint" class="hint" role="status"></p><button class="block" id="go" disabled>Open challenge</button>`;
+  const urlOk = () => /^https:\/\/[^\s/]+\.[^\s/]+/.test(url);
+  const update = () => {
+    $("#net").innerHTML = netBanner(); wireNet(update);
+    const short = S.wallet && bond > S.wallet.usdc, bad = !(bond >= min && bond <= 1000);
+    $("#src-hint").textContent = url && !urlOk() ? "Needs a full https:// address." : "A public https page. Judges read a saved copy and sign its fingerprint.";
+    $("#bond-hint").textContent = bad ? `Bond must be between ${usd(min)} and $1,000.` : short ? `You have ${usd(S.wallet.usdc)} in this wallet.` : hintText;
+    const go = $("#go"); go.disabled = !(ans && urlOk() && !bad && !short && !(S.wallet && S.wrong));
+    go.textContent = bad || short ? "Open challenge" : `Open challenge with a ${usd(bond)} bond`;
+  };
+  view.querySelectorAll("input[name=ans]").forEach((r) => (r.onchange = () => { ans = r.value; update(); }));
+  $("#src").oninput = (e) => { url = e.target.value.trim(); update(); };
+  $("#bond").oninput = (e) => { bond = parseFloat(e.target.value.replace(",", ".")) || 0; update(); };
+  $("#go").onclick = () => {
+    if (!S.wallet) return openConnect();
+    runTx({ title: `Open a challenge with a ${usd(bond)} bond`, rows: [["You say", ans], ["Bond", usd(bond)], ["Source", url.replace(/^https:\/\//, "").slice(0, 28)]],
+      apply: () => { S.wallet.usdc -= bond; MARKETS[m.id] = { ...m, status: "resolving", need: 2, bond, srcHash: "sha256:7a3c…e5f1",
+        judges: [J("Judge A", "Provider 1", null), J("Judge B", "Provider 2", null), J("Judge C", "Provider 3", null)] }; },
+      doneText: "The market is frozen and the judges have been asked.", links: [{ label: "Watch the ruling", href: "#market-" + m.id }] });
+  };
+  update();
+}
+
+function share(m) {
+  if (!m) return notFound("We can't find that market.");
+  onWallet = route; view.className = "narrow";
+  const link = SHARE_URL(m.id), y = pct(priceYes(m)), text = `“${m.claim}” TRUE ${y}¢ / FALSE ${100 - y}¢. Bet on it: ${link}`;
+  view.innerHTML = `${backTo("#market-" + m.id, "market")}<h1>Share this claim</h1><p class="lede">Anyone with the link can see the claim and bet on it.</p>
+    <div class="card-share" aria-label="Preview of the shared card"><div class="brand"><span>Put Up</span><span>${esc(m.by)}</span></div><p class="claim">${esc(m.claim)}</p>${bar(m)}<div class="meta"><span>${link}</span></div></div>
+    <p class="note" style="margin-top:0">This is the card people see when the link is pasted into a post.</p>
+    <label class="label" for="lnk">Link</label><input id="lnk" type="text" readonly value="${link}">
+    <div class="btnrow"><button id="copy-link">Copy link</button><button class="ghost" id="copy-text">Copy as text</button></div><p id="copied" class="hint" role="status"></p>`;
+  const copy = async (what, msg) => {
+    try { await navigator.clipboard.writeText(what); $("#copied").textContent = msg; }
+    catch { $("#lnk").value = what; $("#lnk").select(); $("#copied").textContent = "Couldn't copy automatically. It's selected: press Ctrl+C or Cmd+C."; }
+  };
+  $("#copy-link").onclick = () => copy(link, "Link copied.");
+  $("#copy-text").onclick = () => copy(text, "Text copied.");
+}
+
+function notFound(msg) {
+  onWallet = route; view.className = "narrow";
+  view.innerHTML = `${back}<h1>Not found</h1><p class="lede">${esc(msg || "That page doesn't exist.")}</p><a class="btn" href="#home">Go home</a>`;
+}
+
+function how() {
+  onWallet = route; view.className = "narrow";
+  view.innerHTML = `${back}<h1>How Put Up works</h1>
+    <div class="frozen"><b>This is a prototype.</b> It shows the planned product. Nothing here is connected to Solana yet, and all money is test money.</div>
+    <div class="prose">
+    <h2>In five steps</h2>
+    <ol class="steps">
+      <li><b>Paste a claim.</b> We keep one sentence that can be checked, and the date it settles. Opinions are turned away.</li>
+      <li><b>Pick true or false and put up an amount.</b> A price of 62¢ means the crowd gives it about a 62% chance. The price moves as people bet.</li>
+      <li><b>Betting stops</b> once the date passes and someone asks for a ruling.</li>
+      <li><b>Three judges read the same saved copy</b> of the source page. Each signs its answer. Two matching answers from different providers settle it.</li>
+      <li><b>Winners redeem $1 for every share they hold.</b></li>
+    </ol>
+    <h2>Who decides</h2>
+    <p>The judges are AI models from different companies. Their names and keys are public. Each one signs the fingerprint of the page it read, so you can see that all three read the same thing. The design goal is that no one at Put Up can change a ruling.</p>
+    <p>If a matching Kalshi or Polymarket market already exists, we send you there instead and use its result.</p>
+    <h2>What can go wrong</h2>
+    <ul class="plain">
+      <li><b>Judges can be wrong.</b> Signing proves what they answered, not that they were right.</li>
+      <li><b>The source can be wrong, change or disappear.</b> The fingerprint shows what was read. It does not make the page true.</li>
+      <li><b>Judges can split.</b> Then there is no ruling yet. A new challenge needs a bigger bond. These rules are not final.</li>
+      <li><b>Small markets move on small bets.</b> A few dollars can swing a price.</li>
+      <li><b>Bugs.</b> This code has not been audited. Only use test money.</li>
+    </ul>
+    <h2>Money</h2>
+    <ul class="plain">
+      <li>You pay in USDC. A 1% fee comes off each bet and the amount is shown before you sign.</li>
+      <li>A challenge needs a bond. The side the judges rule against loses it to the other side.</li>
+      <li>Your payout is shown before you commit, after the fee.</li>
+    </ul>
+    <h2>Ideas we borrowed</h2>
+    <p>AI-judged claims come from Priced In (NEAR Hackathon). The liquidity pool design is a standard fixed-product market maker.</p>
+    </div>`;
+}
+
+// ---- Router ---------------------------------------------------------------------
 let draftInput = ""; // what was pasted on the home screen; kept in the page, not in the URL
 function route() {
   const name = location.hash.slice(1) || "home";
-  const m = name.match(/^market-(\d+)$/);
-  const mk = m && MARKETS[m[1]];
-  if (name === "check") draft(draftInput); else if (mk) market(mk); else home();
-  document.title = (name === "check" ? "Check the claim" : mk ? mk.claim.slice(0, 60) : "Put money on a claim") + " · Put Up";
+  const mm = name.match(/^market-(\d+)$/), cc = name.match(/^challenge-(\d+)$/), sh = name.match(/^share-(\d+)$/), jj = name.match(/^judge-(\d+)-(\d+)$/);
+  let title = "Put money on a claim";
+  if (name === "home") home();
+  else if (name === "check") { draft(draftInput); title = "Check the claim"; }
+  else if (name === "how") { how(); title = "How it works"; }
+  else if (name === "bets") { bets(); title = "My bets"; }
+  else if (mm) { const m = MARKETS[mm[1]]; if (m) { market(m); title = m.claim.slice(0, 60); } else { notFound("We can't find that market."); title = "Not found"; } }
+  else if (cc) { challenge(MARKETS[cc[1]]); title = "Ask for a ruling"; }
+  else if (sh) { share(MARKETS[sh[1]]); title = "Share this claim"; }
+  else if (jj) { judge(MARKETS[jj[1]], +jj[2]); title = "Judge detail"; }
+  else { notFound(); title = "Not found"; }
+  document.title = title + " · Put Up";
   window.scrollTo(0, 0); view.focus({ preventScroll: true });
 }
-addEventListener("hashchange", route); route();
+$("#p-next").onchange = (e) => (S.next = e.target.value);
+$("#p-wrong").onchange = (e) => { S.wrong = e.target.checked; route(); };
+$("#p-list").onchange = (e) => { S.list = e.target.value; if ((location.hash.slice(1) || "home") === "home") home(); };
+$("#p-draft").onchange = (e) => { S.draft = e.target.value; if (location.hash === "#check") route(); };
+addEventListener("hashchange", () => { if (dlg.open) closeSheet(); route(); });
+renderHeader(); route();
 </script>
 </body>
 </html>

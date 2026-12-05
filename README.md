@@ -34,7 +34,8 @@ Requires Rust (stable).
    See: `{"ok":true}`. Judges are read from the `JUDGE_REGISTRY` environment variable.
 
 4. Open the UI prototype: open `app/index.html` in a browser, ideally at phone width.
-   See: five screens (home, check the claim, bet slip, resolving, settled) with mock data.
+   See: every screen in `docs/UX.md` with mock data. Open "Prototype controls" at the bottom to
+   trigger failed transactions, a price move, the wrong network, and empty or failed lists.
 
 5. Run the linter:
    ```bash
@@ -49,7 +50,7 @@ Requires Rust (stable).
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
 | `programs/putup` | Solana program: markets, bets, challenges, settlement | Not started |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
-| `app` | Clickable UI prototype, mock data, no backend calls | Prototype |
+| `app` | Clickable UI prototype of every screen, mock data, no backend calls | Prototype |
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |
 | `docs/UX.md` | Screens, rules, edge cases, audit | Written |
 | `docs/HACKATHON.md` | Hackathon rules, links, submission checklist | Written |

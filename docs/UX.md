@@ -91,14 +91,47 @@ Checked in a 390px and a 320px browser with scripted tests. Fixed in the prototy
 
 Measured and passing: all text at least 4.9:1, no horizontal scroll at 320px, one `h1` per screen.
 
-## Not designed yet
+## Full screen inventory
 
-These are in the rules above but not in the prototype. Each needs a screen before launch.
+Every screen below is in the prototype (`app/index.html`). Controls in the "Prototype controls"
+panel at the bottom of the page trigger the states that depend on something going wrong.
 
-- Wallet connected state, and the header button for it
-- Transaction pending, confirmed and failed
-- Price moved more than 2% between quote and signing
-- Empty home list, loading, and "link could not be fetched"
-- The challenge form, and the "open a challenge" button after the settle date
-- Disputed outcome ("no ruling yet")
-- Dark mode
+| Screen | Route | States covered |
+|---|---|---|
+| Home | `#home` | loaded, loading, empty, failed to load |
+| Check the claim | `#check` | good claim, opinion or too short, link cannot be opened, page has no claim, claim already has a market, matching Kalshi market (no new pool) |
+| Market (open) | `#market-1` | quote, balance too low, wrong network, no wallet |
+| Betting closed | `#market-4` | nobody has asked for a ruling yet |
+| Ask for a ruling | `#challenge-4` | form checks, bond, wrong network, no wallet |
+| Frozen, judges answering | `#market-2` | your position, judge rows |
+| Judge detail | `#judge-2-0` | signed message, signature, how to check it |
+| No ruling yet | `#market-5` | judges split or same provider, ask again with a bigger bond |
+| Settled | `#market-3`, `#market-6` | settled from Kalshi, settled by judges, won, lost, redeemed |
+| My bets | `#bets` | no wallet, no bets, ready to redeem, waiting, open, finished |
+| Share | `#share-1` | card preview, copy link, copy as text, copy blocked |
+| How it works | `#how` | steps, who decides, what can go wrong, money |
+| Not found | any bad route | |
+| Wallet sheet | dialog | connect, connecting, connected, disconnect |
+| Transaction sheet | dialog | price moved, sign in wallet, sending, done, rejected, failed |
+
+## Layout and theme
+
+- Phone: one column. Desktop (900px and wider): home and market pages use two columns, with the
+  bet slip beside the claim and sticking in view. Text pages stay a single readable column.
+- Light and dark follow the system setting. In dark mode every text pair is at least 5.8:1 and
+  borders at least 3.1:1.
+
+## Audit of the full set (5 Dec 2026)
+
+Scripted checks at 320, 390 and 1280px, in light and dark: every route has one `h1`, nothing
+scrolls sideways, every tap target is at least 44px. 39 scripted flow checks pass, covering
+connect, bet, price moved, rejected, failed, wrong network, low balance, redeem, challenge,
+re-challenge, share, each pasted-link case and each list state.
+
+## Still not designed
+
+- Real wallet adapters (this is a mock sheet)
+- Notifications when a ruling arrives
+- A page for creating a market on someone else's behalf, and for moderation or reporting a claim
+- Language and number formats other than US English and dollars
+- A screen-reader pass with a real screen reader (structure is checked by script only)
