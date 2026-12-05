@@ -237,12 +237,12 @@
 <div class="wrap">
   <header>
     <a class="logo" href="#home">Put Up</a>
-    <nav class="strip" aria-label="Main"><a href="#home" data-nav="home">Markets</a><a href="#bets" data-nav="bets">My bets</a><a href="#how" data-nav="how">How it works</a><a href="#docs" data-nav="docs">Docs</a></nav>
+    <nav class="strip" aria-label="Main"><a href="#home" data-nav="home">Markets</a><a href="#bets" data-nav="bets">My bets</a><a href="#funding" data-nav="funding">Funding</a><a href="#how" data-nav="how">How it works</a><a href="#docs" data-nav="docs">Docs</a></nav>
     <span class="net" role="status">devnet · test money</span>
     <div id="wallet-slot"></div>
   </header>
   <main id="view" tabindex="-1"></main>
-  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#home">Home</a></footer>
+  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#funding">Funding</a><a href="#home">Home</a></footer>
   <details class="proto"><summary>Prototype controls (not part of the product)</summary>
     <label>Next transaction: <select id="p-next"><option value="ok">succeeds</option><option value="moved">price moves first</option><option value="rejected">rejected in wallet</option><option value="fail">fails on network</option></select></label>
     <label><input type="checkbox" id="p-wrong"> Wallet is on the wrong network</label>
@@ -573,7 +573,7 @@ function market(m) {
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${noLiquidity(m) ? stateChip(m) : ""}<span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>${m.textMatches === false ? `<div class="frozen" role="alert"><b>Warning: this market's text does not match its claim id.</b> The judges will refuse to rule on it. Do not bet.</div>` : ""}
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
-    <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
+    <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? `3.5% of each bet: 1% to the people who fund the pool, 0.5% to Put Up, 2% to pm-AMM (half of it to the creator)` : "1% of each bet"}</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
     <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">${myBet(m) ? "Share my prediction" : "Share this claim"}</a></div>
     <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, two AI judges (${judgeNames()}) read the source and must give the same answer. Anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
@@ -585,22 +585,22 @@ function market(m) {
     <div class="quick">${[1, 5, 10, 25].map((v) => `<button class="ghost" data-v="${v}">$${v}</button>`).join("")}</div>
     <table class="sum" id="sum"></table>
     <button class="block" id="bet"></button>
-    <p class="note">${S.wallet ? "" : "Wallet connects when you press the button. "}<button class="linkbtn" id="burner">${S.wallet ? "How is the payout worked out?" : "Try with a test wallet"}</button></p></div>${feesBlock(m)}<div id="pool"></div></div></div>`;
+    <p class="note">${S.wallet ? "" : "Wallet connects when you press the button. "}<button class="linkbtn" id="burner">${S.wallet ? "How is the payout worked out?" : "Try with a test wallet"}</button></p></div>${feesBlock(m)}<div id="pool"></div>${fundBox(m)}</div></div>`;
   let quote = null;
   const update = () => {
     $("#net").innerHTML = netBanner(); wireNet(update);
     view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
     const bet = $("#bet"), w = word(side);
-    if (noLiquidity(m)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "No liquidity: betting is off"; $("#amt-note").textContent = "Nobody has put money in this market's pool, so there is no price and a bet would buy nothing. Betting opens when the pool is funded."; return; }
+    if (noLiquidity(m)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "No liquidity: betting is off"; $("#amt-note").textContent = "Nobody has put money in this market's pool, so there is no price and a bet would buy nothing. Fund it below to open betting."; return; }
     if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; $("#amt-note").textContent = $("#amt-note").dataset.err || "Bets are $1 to $1,000."; return; }
-    let fee, shares;
-    if (LIVE) { try { const lq = LIVE.quote(m, side, stake); fee = lq.fee; shares = lq.shares; } catch (e) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Betting closed"; return; } }
+    let fee, shares, extra = 0, lqx = null;
+    if (LIVE) { try { const lq = LIVE.quote(m, side, stake); lqx = lq; fee = lq.fee; shares = lq.shares; extra = lq.funderFee + lq.platformFee; } catch (e) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Betting closed"; return; } }
     else { fee = Math.round(stake * 0.01 * 100) / 100; shares = quoteBuy(m, side, stake - fee); }
     const avg = shares > 0 ? stake / shares : 0;
     quote = { shares, avg, fee };
-    $("#sum").innerHTML = `<tr><td>You put up</td><td>${usd(stake)}</td></tr><tr><td>Fee</td><td>${usd(fee)}</td></tr><tr><td>Average price</td><td>${Math.round(avg * 100)}¢</td></tr>
+    $("#sum").innerHTML = `<tr><td>You put up</td><td>${usd(stake)}</td></tr><tr><td>Fee${lqx ? " (pm-AMM)" : ""}</td><td>${usd(fee)}</td></tr>${lqx ? `<tr><td>To pool funders (1%)</td><td>${usd(lqx.funderFee)}</td></tr><tr><td>To Put Up (0.5%)</td><td>${usd(lqx.platformFee)}</td></tr><tr><td>Total from your wallet</td><td>${usd(stake + extra)}</td></tr>` : ""}<tr><td>Average price</td><td>${Math.round(avg * 100)}¢</td></tr>
       <tr><td>Pays out if ${w.toLowerCase()}</td><td>${usd(shares)}</td></tr><tr><td>Profit if ${w.toLowerCase()}</td><td>${usd(shares - stake)}</td></tr>`;
-    const short = S.wallet && stake > S.wallet.usdc;
+    const short = S.wallet && stake + extra > S.wallet.usdc;
     $("#amt-note").textContent = short ? `You have ${usd(S.wallet.usdc)} in this wallet. Lower the stake.` : $("#amt-note").dataset.err || "";
     bet.disabled = !!short || !!(S.wallet && S.wrong);
     bet.textContent = short ? "Not enough balance" : `Put up ${usd(stake)} on ${w}`;
@@ -620,7 +620,7 @@ function market(m) {
       apply: LIVE ? refreshLive : () => { S.wallet.usdc -= stake; S.bets.push({ m: m.id, side, stake, payout: S.next === "moved" ? newPay : quote.shares, redeemed: false }); },
       doneText: `You put up ${usd(stake)} on ${w}. It pays ${usd(quote.shares)} if it is ${w.toLowerCase()}.`, links: [{ label: "See my bets", href: "#bets" }, { label: "Share my prediction", href: "#share-" + m.id }] });
   };
-  $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect()); wireFees(m); wirePool(m);
+  $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect()); wireFees(m); wirePool(m); wireFund(m);
   update();
 }
 
@@ -705,9 +705,9 @@ function docs() {
       <li>Anyone can object during a ${mins()} window by posting a ${cfg ? cfg.bondSol : "small"} SOL bond. Then every judge must sign again; if the answer changes, the objector gets the bond back.</li>
       <li>After the window, anyone can press Settle. The program, not a person, settles the market.</li></ul>
     <h2 id="d-money">Money</h2>
-    <table class="sum"><tr><td>Fee on each bet</td><td>2%: 1% to the market's creator, 1% to the pm-AMM DAO</td></tr><tr><td>Bets</td><td>$1 to $1,000</td></tr><tr><td>Opening a market</td><td>about 0.065 devnet SOL, plus a starting pool</td></tr><tr><td>Objecting</td><td>${cfg ? cfg.bondSol : "0.05"} SOL bond</td></tr></table>
+    <table class="sum"><tr><td>Fee on each bet</td><td>3.5%: 1% to the people who fund the market's pool, 0.5% to Put Up, and pm-AMM's 2% (1% to the market's creator, 1% to the pm-AMM DAO)</td></tr><tr><td>Funding a pool</td><td>$10 to $100,000. Earn 1% of every bet in the app on that market, in USDC, claimable any time on the Funding tab. The money you put in is at risk.</td></tr><tr><td>Bets</td><td>$1 to $1,000</td></tr><tr><td>Opening a market</td><td>about 0.065 devnet SOL, plus a starting pool</td></tr><tr><td>Objecting</td><td>${cfg ? cfg.bondSol : "0.05"} SOL bond</td></tr></table>
     <h2 id="d-check">Check it yourself</h2>
-    ${info ? `<table class="sum"><tr><td>Put Up program</td><td>${addr(info.program)}, locked: nobody can change its code</td></tr><tr><td>Market program (pm-AMM)</td><td>${addr("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y")}</td></tr>${cfg ? `<tr><td>Judges</td><td>${cfg.judges} registered</td></tr>` : ""}</table>` : ""}
+    ${info ? `<table class="sum"><tr><td>Put Up program</td><td>${addr(info.program)}, locked: nobody can change its code</td></tr><tr><td>Funder rewards program</td><td>${addr(LIVE.rewardsInfo().program)}, not locked yet</td></tr><tr><td>Market program (pm-AMM)</td><td>${addr("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y")}</td></tr>${cfg ? `<tr><td>Judges</td><td>${cfg.judges} registered</td></tr>` : ""}</table>` : ""}
     <p>From a copy of the repository: <code>npm run judge</code> runs 13 checks against the code and devnet, with no keys. <code>node services/chain/scripts/verify-onchain.cjs</code> checks the program and every market it controls.</p>
     <h2 id="d-more">More</h2>
     <ul class="plain"><li><a href="${repo}#readme" target="_blank" rel="noopener">README: run every part yourself</a></li><li><a href="${repo}/blob/main/docs/DESIGN.md" target="_blank" rel="noopener">Design: flow, trust model, limits</a></li>
@@ -820,6 +820,49 @@ function judge(m, i) {
     <p class="note">${real ? "These are the real signed answers. <code>npm run judge</code> re-checks them against the chain." : LIVE ? "This older demo used local test keys, not AI models." : "In the prototype these are examples, not real signatures."}</p></div></div>`;
 }
 
+/** "Fund this market": put money in the pool; earn 1% of every bet here in USDC (funder rewards program). */
+function fundBox(m) {
+  if (!LIVE || m.status !== "open") return "";
+  return `<div class="ticket" style="margin-top:16px"><div class="label" style="margin-top:4px">${noLiquidity(m) ? "Fund this market to open betting" : "Fund this market"}</div>
+    <p class="note" style="margin-top:4px">Pool funders earn 1% of every bet here, in USDC. It shows on the <a href="#funding">Funding</a> tab as soon as a bet lands, and you can claim it any time.</p>
+    <label class="label" for="famt">Amount</label><div class="stake"><span aria-hidden="true">$</span><input id="famt" type="text" inputmode="decimal" value="50" aria-describedby="famt-note"></div>
+    <p id="famt-note" class="hint" role="status">$10 to $100,000. Your money is at risk: by the end the pool mostly holds the side that lost, so you may get back less than you put in. Fees can make up for it on busy markets.</p>
+    <button class="block ghost" id="fund">Fund with $50</button></div>`;
+}
+function wireFund(m) {
+  const b = $("#fund"); if (!b) return; let amt = 50;
+  $("#famt").oninput = (e) => { const v = parseFloat(e.target.value.replace(",", ".")); const ok = v >= 10 && v <= 100000; amt = ok ? v : 0; b.disabled = !ok; b.textContent = ok ? `Fund with ${usd(v)}` : "Enter $10 to $100,000"; };
+  b.onclick = () => { if (!S.wallet) return openConnect(); if (amt > S.wallet.usdc) return toast(`You have ${usd(S.wallet.usdc)} in this wallet.`);
+    runTx({ exec: () => LIVE.fundMarket(m, amt), title: `Fund this market with ${usd(amt)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You put in", usd(amt)], ["You earn", "1% of every bet here, in USDC"]],
+      apply: refreshLive, doneText: `You funded this market with ${usd(amt)}. From the next bet on, your share of the 1% funder fee shows on the Funding tab.`, links: [{ label: "Open Funding", href: "#funding" }] }); };
+}
+/** Funding: every pool this wallet funded, the USDC fees it has earned (live), and Claim / Claim all. */
+let fundTimer = null;
+function funding() {
+  onWallet = route; view.className = "wide"; clearInterval(fundTimer);
+  const intro = `<h1>Funding</h1><p class="lede">Fund a market's pool and earn 1% of every bet on it, in USDC. Fees show here as soon as a bet lands. Claim them whenever you like.</p>`;
+  if (!LIVE) { view.className = "narrow"; view.innerHTML = intro + `<p class="note">Funding runs on devnet. This preview has no chain connected.</p>`; return; }
+  if (!S.wallet) { view.className = "narrow"; view.innerHTML = intro + connectPrompt("Connect a wallet to see the pools you fund."); return wireConnectInline(); }
+  view.innerHTML = intro + `<div id="fd"><div aria-busy="true" aria-label="Loading your pools"><div class="skel"></div></div></div>
+    <p class="note">How it works: each bet made in the app pays 1% to the market's funder vault, shared by pool share at that moment. The funder rewards program (${esc(LIVE.rewardsInfo().program.slice(0, 4))}…${esc(LIVE.rewardsInfo().program.slice(-4))}) holds the USDC; only you can claim yours. Bets placed outside the app do not pay this fee. What you put in is at risk: by the end the pool mostly holds the side that lost.</p>`;
+  const load = () => LIVE.funderOverview().then((list) => {
+    const box = $("#fd"); if (!box || location.hash !== "#funding") return clearInterval(fundTimer);
+    if (!list.length) { box.innerHTML = `<p class="note">You have not funded a pool yet. Open any market and use <b>Fund this market</b>, or <a href="#home">open a new market</a>: its first pool is yours.</p>`; return; }
+    const earned = list.reduce((a, x) => a + x.earned, 0), claimed = list.reduce((a, x) => a + x.claimed, 0), put = list.reduce((a, x) => a + x.deposited, 0);
+    const claimable = list.filter((x) => x.earned >= 0.000001);
+    box.innerHTML = `<div class="stats"><div><b>${usd(earned)}</b>fees ready to claim</div><div><b>${usd(claimed)}</b>claimed so far</div><div><b>${usd(put)}</b>you put in (${list.length} ${list.length === 1 ? "pool" : "pools"})</div></div>
+      ${claimable.length > 1 ? `<button class="block" id="claimall">Claim all ${usd(earned)}</button>` : ""}
+      ${list.map((x) => { const m = MARKETS[x.id]; return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
+        <div class="meta">${stateChip(m)}<span>you put in ${usd(x.deposited)}</span><span>${x.sharePct}% of the pool</span><span>earned <b>${usd(x.earned)}</b></span>${x.claimed ? `<span>claimed ${usd(x.claimed)}</span>` : ""}<span>all funders: ${usd(x.marketFees)} so far</span></div>
+        ${x.needsSync ? `<p class="note">${x.counted ? "Part of your pool was added outside the app and is not earning yet." : "This pool is not earning funder fees yet (it was added before funder fees, or outside the app)."} <button class="linkbtn" data-sync="${m.id}">Start earning on all of it</button></p>` : ""}
+        <div class="btnrow">${x.earned >= 0.000001 ? `<button data-fclaim="${m.id}">Claim ${usd(x.earned)}</button>` : ""}<a class="btn ghost" href="#market-${m.id}">Open market</a></div></div>`; }).join("")}`;
+    const claim = (ms, amount) => runTx({ celebrate: true, exec: () => LIVE.claimFunderFees(ms), title: `Claim ${usd(amount)} in funder fees`, rows: [[ms.length === 1 ? "Market" : "Markets", ms.length === 1 ? ms[0].claim.slice(0, 32) + "…" : String(ms.length)], ["You receive", usd(amount) + " USDC"]], apply: refreshLive, doneText: `Claimed. ${usd(amount)} in funder fees is in your wallet.`, links: [{ label: "Back to Funding", href: "#funding" }] });
+    box.querySelectorAll("[data-fclaim]").forEach((b) => (b.onclick = () => { const x = list.find((y) => y.id === +b.dataset.fclaim); claim([MARKETS[x.id]], x.earned); }));
+    const all = $("#claimall"); if (all) all.onclick = () => claim(claimable.map((x) => MARKETS[x.id]), earned);
+    box.querySelectorAll("[data-sync]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.sync]; runTx({ exec: () => LIVE.syncFunder(m), title: "Start earning funder fees", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Done. Your whole pool now earns from the next bet on." }); }));
+  }).catch((e) => { const box = $("#fd"); if (box) box.innerHTML = `<p class="note">Could not load your pools: ${esc(e.message)}</p>`; });
+  load(); fundTimer = setInterval(() => { if (!dlg.open) load(); }, 15000);
+}
 function bets() {
   onWallet = route; view.className = "wide";
   if (!S.wallet) { view.className = "narrow"; view.innerHTML = `<h1>My bets</h1><p class="lede">Your open bets, the ones waiting on judges, and anything ready to redeem.</p>${connectPrompt("Connect a wallet to see your bets.")}`; return wireConnectInline(); }
@@ -1035,6 +1078,7 @@ function route() {
   else if (name === "how") { how(); title = "How it works"; }
   else if (name === "docs") { docs(); title = "Docs"; }
   else if (name === "bets") { bets(); title = "My bets"; }
+  else if (name === "funding") { funding(); title = "Funding"; }
   else if (mm) { const m = MARKETS[mm[1]]; if (m) { market(m); title = m.claim.slice(0, 60); } else { notFound("We can't find that market."); title = "Not found"; } }
   else if (cc) { challenge(MARKETS[cc[1]]); title = "Ask for a ruling"; }
   else if (sh) { share(MARKETS[sh[1]]); title = "Share this claim"; }

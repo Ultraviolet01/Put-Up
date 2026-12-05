@@ -6,7 +6,7 @@ hackathon (submissions close 8 Dec 2026).
 
 **Status (5 Dec 2026): working on Solana devnet, test money only.** Built and tested: opening a market from a pasted link,
 betting, two AI judges (Claude Haiku and Gemini) whose signatures our own locked program checks on chain before it settles a
-market, disputes with a bond, creator fees, and a web app for all of it. Not done: a hosted deployment (the app and the link
+market, disputes with a bond, creator fees, fees for pool funders, and a web app for all of it. Not done: a hosted deployment (the app and the link
 reader run locally), mainnet, the explorer "Verified" badge. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 
 ## Check it yourself (no keys)
@@ -100,6 +100,17 @@ Requires Rust (stable).
    See: the markets you opened with the fees waiting on each and a **Collect** button, and the markets with your pool in them
    (**Withdraw my pool** while open; **Collect from my pool** after the end time, when pm-AMM no longer allows a withdrawal).
    Markets opened before v3 of the program say their fees are not paid to the creator.
+5. Fund a market: open any open market and use **Fund this market** ($10 to $100,000). An empty market (tagged "no liquidity",
+   betting off) opens for betting once funded.
+   See: your share of the pool recorded with the funder rewards program in the same transaction.
+6. Bet on that market, then open the **Funding** tab.
+   See: each bet in the app costs the stake plus 1.5% (1% to the pool's funders, 0.5% to Put Up's treasury, in USDC), on top of
+   pm-AMM's 2%. The Funding tab shows each pool you fund, your share, the fees you have earned (updated after every bet; the page
+   refreshes every 15 s) and **Claim** / **Claim all**. Claiming pays the USDC to your wallet, with confetti.
+   The 5 Dec devnet run: funded #7 with $50, a $5 bet cost $5.075, the tab showed $0.05 earned, the claim paid 0.049999 USDC.
+   Limits: bets placed outside the app (straight through pm-AMM) do not pay this fee. What a funder puts in is at risk: by the
+   end the pool mostly holds the side that lost, so fees only make up for it on busy markets. Pools added before 5 Dec or outside
+   the app show **Start earning on all of it** (one transaction records the share).
 
 ## Resolve through our own program (devnet)
 
@@ -117,7 +128,7 @@ longer exists after the lock, and a Docker build from `solana-verify`; ask Otter
    cd programs && cargo-build-sbf --manifest-path putup/Cargo.toml && anchor idl build -p putup -o target/idl/putup.json
    cd tests && ./fetch-fixtures.sh && npm ci && npm test
    ```
-   See: 26 tests pass: 13 lifecycle tests on a local chain with the real pm-AMM program (each market's authority is its own program PDA; anyone can create,
+   See: 26 tests pass (30 with the funder rewards tests below): 13 lifecycle tests on a local chain with the real pm-AMM program (each market's authority is its own program PDA; anyone can create,
    text stored on chain; one judge, one vendor, a wrong message or an unknown key are refused; dispute and re-ruling; a stuck dispute
    times out; judge timelock; each market pays its own rent; creator fees go to the creator only; admin handover; a market made by the
    deployed v2 program still resolves after the upgrade), 11 attacks, one random-lifecycle run and one money-stress run.
@@ -135,6 +146,27 @@ longer exists after the lock, and a Docker build from `solana-verify`; ask Otter
    market settles, the pool and the creator fees are paid out. The 5 Dec run (Object and Settle pressed in the app) is in
    `services/chain/v3-run.json`.
 
+## Funder rewards program (devnet)
+
+`programs/rewards` (`6tQ7RNUtTnWMttPkNtH5BwibQETXvSPnZ4Ci3pq6Rrmq`) pays pool funders 1% of every bet made in the app, in USDC.
+Each market has its own vault; fees are shared by pool share at the moment of each bet; funders claim whenever they like and only
+the funder can claim theirs. Pool shares are read from the funder's own pm-AMM position, never from what the caller says. The admin
+can only move the 0.5% platform fees out of the treasury. Config: `services/chain/rewards.json`. See [docs/DESIGN.md](docs/DESIGN.md), "Funder rewards".
+It is **not locked yet** (the upgrade authority is still `4ErF…cUJZ`).
+
+1. Build and test: `cd programs && cargo-build-sbf --manifest-path rewards/Cargo.toml && anchor idl build -p putup_rewards -o target/idl/putup_rewards.json`,
+   then `cd tests && node --test rewards.test.cjs`.
+   See: 4 pass: fees split by pool share and paid exactly what the dashboard shows; shares added without a sync earn nothing extra
+   and a withdrawal through the app keeps what was earned; attacks (someone else's position, fake vaults, paying out to another
+   account, non-markets, the treasury by a non-admin, re-initializing) are refused; a 300-step random run keeps the vault equal to fees
+   in minus claims out, with everything owed covered at every step. `REWARDS_SEED=<n> REWARDS_STEPS=500` for longer runs.
+   Build sha256 (cargo-build-sbf 4.5.0): `2d8963e9d230fd6cb63a9a8f668d851053d585221a00f29e43726ee037e1be9e`.
+2. Known limit: a funder who withdraws straight from pm-AMM (not in the app) and re-deposits before anyone syncs them can be credited
+   for the time they were out, out of the other funders' share. Any sync of that funder in between stops it; withdrawals in the app
+   sync first. Fees credited to shares that were withdrawn without a sync are not lost: they go to the funders of the next bet.
+3. Found while testing: on a market with a long run of trades and repeated new deposits, pm-AMM itself started refusing bets
+   (`InsufficientVault`) although its vault held about 10,000 USDC. This is in pm-AMM, not in either Put Up program; not investigated further.
+
 ## What is here
 
 | Path | What | State |
@@ -142,6 +174,7 @@ longer exists after the lock, and a Docker build from `solana-verify`; ask Otter
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
 | `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 18 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM and Put Up's program on devnet: quotes, browser bundle, seed, live and verify scripts | Built. 12 offline tests; devnet runs with test judges (`demo-run.json`), real judges (`live-run.json`, `program-run.json`) and a disputed ruling (`v3-run.json`) |
+| `programs/rewards` | Funder rewards: 1% of each bet in the app to the market's pool funders, claimable any time; 0.5% to Put Up | Deployed on devnet, not locked. 4 tests (split, sync rules, attacks, 300-step stress); live devnet fund, bet and claim on 5 Dec |
 | `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet and **locked**. 26 tests (lifecycle, attacks, random lifecycles, money stress) + 4 rules tests; two real-judge runs (one disputed); build reproducible |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory), link reader endpoint | Built. 19 tests, fuzz and load included |
 | `app` | The UI. Mock data by default; with `live.bundle.js`: open from a link, bet, object, settle, redeem, creator fees, pools | Live on devnet, not hosted. axe-core: 0 violations on 8 screens |

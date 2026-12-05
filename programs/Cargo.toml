@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["putup"]
+members = ["putup", "rewards"]
 
 [profile.release]
 overflow-checks = true

@@ -117,6 +117,25 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
 
 `create_market`, `buy`, `sell`, `open_challenge`, `submit_verdict`, `settle`, `redeem`.
 
+## Funder rewards (programs/rewards, devnet)
+
+- Why: pm-AMM pays its 2% fee half to its DAO and half to the market creator; people who fund a pool got nothing, and the pool is
+  expected to lose value to informed traders by the end. Without a fee for funders nobody has a reason to fund.
+- What: a second program, next to the locked Put Up program. Each bet made in the app adds `pay_fee(stake)` in the same transaction:
+  1% of the stake into the market's reward vault (a USDC account owned by the `pool` PDA) and 0.5% into Put Up's treasury (owned by
+  the `config` PDA). With no funder recorded yet, the whole 1.5% goes to the treasury.
+- Sharing: `acc` (USDC per unit of pool share, times 1e18) grows with each fee. A funder's earnings are
+  `owed + min(recorded shares, current shares) * (acc - last_acc) / 1e18`. Shares are read from the funder's pm-AMM LpPosition
+  (owner, market and PDA checked) and counted in units of 2^32 to keep cents-level precision without overflow.
+- `sync(owner)` (anyone can call it) records the current shares. The app adds it to every deposit and before every withdrawal.
+  Using the smaller of recorded and current shares means shares added without a sync earn nothing extra; fees credited to shares
+  that were withdrawn without a sync go into `unassigned` and are shared out with the next bet's fee.
+- `claim` syncs, then pays everything owed to a USDC account the signer owns. Only the funder can claim; nothing is paid out beyond
+  what came in (tested at every step of a 300-step random run).
+- Admin: can only move platform fees out of the treasury. No instruction touches reward vaults.
+- Limits: bets placed outside the app skip the fee; a funder who withdraws straight from pm-AMM and re-deposits before anyone syncs
+  them can be credited for the gap; not locked yet.
+
 ## Trust model
 
 Weaknesses seen in comparable AI-judged markets. "Plan" was the design for our own program, which we dropped for pm-AMM. "Now" is what holds on devnet today (5 Dec 2026).
