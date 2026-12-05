@@ -26,7 +26,7 @@ const API = (new URLSearchParams(location.search).get('api') || globalThis.PUTUP
 const readProgram = new Program(putupIdl, { connection: conn }); let config = null;
 // Funder rewards (programs/rewards): 1% of each bet in the app goes to the people who funded that market's pool, 0.5% to Put Up.
 const REWARDS = new PublicKey(rewardsIdl.address), rpda = (...s) => PublicKey.findProgramAddressSync(s, REWARDS)[0];
-const RCONFIG = rpda(Buffer.from('config')), rpool = (market) => rpda(Buffer.from('pool'), market.toBuffer()), rfunder = (market, owner) => rpda(Buffer.from('funder'), market.toBuffer(), owner.toBuffer());
+const RCONFIG = rpda(Buffer.from('config')), rpool = (market) => rpda(Buffer.from('pool2'), market.toBuffer()), rfunder = (market, owner) => rpda(Buffer.from('funder2'), market.toBuffer(), owner.toBuffer());
 const readRewards = new Program(rewardsIdl, { connection: conn }); const FUNDER_BPS = 100, PLATFORM_BPS = 50, SCALE = 10n ** 18n;
 const lpPda = (market, owner) => PublicKey.findProgramAddressSync([Buffer.from('lp'), market.toBuffer(), owner.toBuffer()], programId)[0];
 const rewardsProgram = () => new Program(rewardsIdl, new AnchorProvider(conn, wallet, { commitment: 'confirmed' }));
@@ -111,7 +111,7 @@ async function fundMarket(m, usd) {
   if (!(usd >= 10 && usd <= 100_000)) throw Object.assign(new Error('Fund with $10 to $100,000.'), { code: 'bad_amount' });
   if (m.status !== 'open') throw new Error('Betting has closed on this market, so it cannot be funded.');
   const market = new PublicKey(m.pda);
-  const sig = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(usd * MICRO), collateralMint: mint }), await syncIx(market)]);
+  const sig = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(usd * MICRO), collateralMint: mint }), await syncIx(market)]);
   return { signature: sig };
 }
 /** Start counting a pool share that was added outside the app (or before funder fees existed). */
@@ -120,27 +120,30 @@ async function syncFunder(m) { if (!client) throw Object.assign(new Error('Conne
 async function funderOverview() {
   if (!wallet) return [];
   const me = wallet.publicKey, mk = markets.map((m) => new PublicKey(m.pda));
-  const [lps, fs, ps] = await Promise.all([readClient.program.account.lpPosition.fetchMultiple(mk.map((x) => lpPda(x, me))).catch(() => mk.map(() => null)),
+  const [lps, fs, ps] = await Promise.all([conn.getMultipleAccountsInfo(mk.map((x) => lpPda(x, me))).catch(() => mk.map(() => null)),
     readRewards.account.funder.fetchMultiple(mk.map((x) => rfunder(x, me))).catch(() => mk.map(() => null)), readRewards.account.pool.fetchMultiple(mk.map(rpool)).catch(() => mk.map(() => null))]);
   const out = [];
   for (let i = 0; i < markets.length; i++) {
     const m = markets[i], lp = lps[i], f = fs[i], p = ps[i]; if (!lp && !f) continue;
-    const cur = lp ? BigInt(lp.shares.toString()) >> 32n : 0n, rec = f ? BigInt(f.shares.toString()) : 0n, eff = rec < cur ? rec : cur;
+    // Same rule as the program: earnings since the last sync count only if the pm-AMM position is exactly as it was then.
+    const d = lp && lp.data.length >= 136 ? Buffer.from(lp.data) : null, snap = d ? d.subarray(72, 136) : Buffer.alloc(64);
+    const sharesRaw = d ? d.readBigUInt64LE(72) + (d.readBigUInt64LE(80) << 64n) : 0n, cur = sharesRaw >> 32n, rec = f ? BigInt(f.shares.toString()) : 0n;
+    const same = !!f && Buffer.from(f.snap).equals(snap), eff = same ? (rec < cur ? rec : cur) : 0n;
     const earnedRaw = f && p ? BigInt(f.owed.toString()) + eff * (BigInt(p.acc.toString()) - BigInt(f.lastAcc.toString())) / SCALE : 0n;
-    const total = BigInt(m.account.totalLpShares.toString()), mine = lp ? BigInt(lp.shares.toString()) : 0n;
-    out.push({ id: m.id, deposited: lp ? Number(lp.collateralDeposited) / MICRO : 0, sharePct: total > 0n ? Number((mine * 10000n) / total) / 100 : 0,
-      earned: Number(earnedRaw) / MICRO, claimed: f ? Number(f.claimed) / MICRO : 0, counted: !!f && rec > 0n, needsSync: !!lp && cur > rec, marketFees: p ? Number(p.fees) / MICRO : 0 });
+    const total = BigInt(m.account.totalLpShares.toString()), mine = sharesRaw;
+    out.push({ id: m.id, deposited: d ? Number(d.readBigUInt64LE(88)) / MICRO : 0, sharePct: total > 0n ? Number((mine * 10000n) / total) / 100 : 0,
+      earned: Number(earnedRaw) / MICRO, claimed: f ? Number(f.claimed) / MICRO : 0, counted: !!f && rec > 0n, needsSync: cur > 0n && !same, marketFees: p ? Number(p.fees) / MICRO : 0 });
   }
   return out;
 }
 /** Claim funder fees in one or more markets (up to 4 per transaction). */
 async function claimFunderFees(ms) {
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
-  const me = wallet.publicKey, dest = getAssociatedTokenAddressSync(mint, me), sigs = []; let ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), createAssociatedTokenAccountIdempotentInstruction(me, dest, me, mint)];
+  const me = wallet.publicKey, dest = getAssociatedTokenAddressSync(mint, me), sigs = []; let ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), createAssociatedTokenAccountIdempotentInstruction(me, dest, me, mint)];
   for (const m of ms) {
     const market = new PublicKey(m.pda), pool = rpool(market), vault = getAssociatedTokenAddressSync(mint, pool, true);
     ixs.push(await rewardsProgram().methods.claim().accountsStrict({ owner: me, config: RCONFIG, market, pool, funder: rfunder(market, me), lpPosition: lpPda(market, me), vault, ownerToken: dest, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId }).instruction());
-    if (ixs.length === 6) { sigs.push(await client.sendIxs(ixs)); ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 })]; }
+    if (ixs.length === 6) { sigs.push(await client.sendIxs(ixs)); ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 })]; }
   }
   if (ixs.length > 1) sigs.push(await client.sendIxs(ixs));
   return { signature: sigs[sigs.length - 1], signatures: sigs };
@@ -153,7 +156,7 @@ async function withdrawPool(m) {
   const market = new PublicKey(m.pda), shares = await myPool(m); const sigs = []; const before = (await balances()).usdc;
   if (m.status === 'open') {
     // Sync first (same transaction) so the funder fees earned up to now stay claimable after the shares are gone.
-    if (shares !== '0') sigs.push(await client.sendIxs([await syncIx(market), await client.ix.withdrawLiquidity({ signer: wallet.publicKey, market, sharesToBurn: shares, collateralMint: mint })]));
+    if (shares !== '0') sigs.push(await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), await syncIx(market), await client.ix.withdrawLiquidity({ signer: wallet.publicKey, market, sharesToBurn: shares, collateralMint: mint }), await syncIx(market)]));
     const bal = async (mt) => BigInt((await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mt, wallet.publicKey)).catch(() => ({ value: { amount: '0' } }))).value.amount);
     const [y, n] = await Promise.all([bal(m.account.yesMint), bal(m.account.noMint)]); const pair = y < n ? y : n;
     if (pair > 0n) sigs.push(await client.send.redeemPair(market, Number(pair)));
@@ -241,7 +244,7 @@ async function openMarket({ text, source, endDate, liquidityUsd }) {
       vault: deriveMarketVault(programId, market), yesMetadata: deriveMetadataPda(yesMint, METAPLEX_PROGRAM_ID), noMetadata: deriveMetadataPda(noMint, METAPLEX_PROGRAM_ID),
       tokenMetadataProgram: METAPLEX_PROGRAM_ID, systemProgram: SystemProgram.programId, tokenProgram: TOKEN_PROGRAM_ID, rent: SYSVAR_RENT_PUBKEY, pmAmmProgram: programId })
     .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 })]).rpc();
-  const lq = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(liquidityUsd * MICRO), collateralMint: mint }), await syncIx(market)]);
+  const lq = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(liquidityUsd * MICRO), collateralMint: mint }), await syncIx(market)]);
   await loadMarkets(); const m = markets.find((x) => x.pda === market.toBase58());
   return { signature: sig, liquiditySignature: lq, id: m && m.id };
 }
@@ -275,7 +278,7 @@ async function buy(m, side, stakeUsd) {
   const feeIx = await rewardsProgram().methods.payFee(new BN(q.raw)).accountsStrict({ bettor: wallet.publicKey, config: RCONFIG, market, pool, bettorToken: getAssociatedTokenAddressSync(mint, wallet.publicKey),
     vault, treasury: getAssociatedTokenAddressSync(mint, RCONFIG, true), tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId }).instruction();
   const swapIx = await client.ix.swap({ signer: wallet.publicKey, market, direction: side === 'YES' ? 'usdcToYes' : 'usdcToNo', amountIn: q.raw, minOutput: q.minOut, creatorAuthority: m.account.authority, collateralMint: mint });
-  const sig = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }), createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, vault, pool, mint), feeIx, swapIx]);
+  const sig = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, vault, pool, mint), feeIx, swapIx]);
   const key = 'bets:' + wallet.publicKey.toBase58(), all = store.get(key) || [];
   all.push({ claimId: m.claimId, side, stake: stakeUsd, shares: q.shares, sig }); store.set(key, all); // shares: for the entry price on the share card
   return { signature: sig, shares: q.shares };

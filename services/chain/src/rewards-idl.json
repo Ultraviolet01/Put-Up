@@ -10,7 +10,7 @@
     {
       "name": "claim",
       "docs": [
-        "Sync, then send everything this funder has earned in this market to a USDC account they own."
+        "Sync, then send everything this funder has earned in this market to a USDC account they own (nothing, if nothing is owed)."
       ],
       "discriminator": [
         62,
@@ -60,7 +60,8 @@
                   112,
                   111,
                   111,
-                  108
+                  108,
+                  50
                 ]
               },
               {
@@ -83,7 +84,8 @@
                   110,
                   100,
                   101,
-                  114
+                  114,
+                  50
                 ]
               },
               {
@@ -229,7 +231,8 @@
                   112,
                   111,
                   111,
-                  108
+                  108,
+                  50
                 ]
               },
               {
@@ -302,7 +305,8 @@
                   112,
                   111,
                   111,
-                  108
+                  108,
+                  50
                 ]
               },
               {
@@ -325,7 +329,8 @@
                   110,
                   100,
                   101,
-                  114
+                  114,
+                  50
                 ]
               },
               {
@@ -598,7 +603,7 @@
     {
       "name": "Funder",
       "docs": [
-        "One per funder per market. `owed` = earned and not yet claimed (USDC, 6 decimals)."
+        "One per funder per market. `owed` = earned and not yet claimed (USDC, 6 decimals). `snap` = position fingerprint at the last sync."
       ],
       "type": {
         "kind": "struct",
@@ -626,6 +631,15 @@
           {
             "name": "claimed",
             "type": "u64"
+          },
+          {
+            "name": "snap",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
           },
           {
             "name": "bump",

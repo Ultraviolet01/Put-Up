@@ -125,16 +125,18 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
   1% of the stake into the market's reward vault (a USDC account owned by the `pool` PDA) and 0.5% into Put Up's treasury (owned by
   the `config` PDA). With no funder recorded yet, the whole 1.5% goes to the treasury.
 - Sharing: `acc` (USDC per unit of pool share, times 1e18) grows with each fee. A funder's earnings are
-  `owed + min(recorded shares, current shares) * (acc - last_acc) / 1e18`. Shares are read from the funder's pm-AMM LpPosition
+  `owed + recorded shares * (acc - last_acc) / 1e18`, counted only if the funder's pm-AMM position (shares, amount deposited, YES/NO
+  checkpoints: bytes 72..136 of the LpPosition) is byte-for-byte what it was at the last sync; otherwise nothing for that gap. Shares are read from the funder's pm-AMM LpPosition
   (owner, market and PDA checked) and counted in units of 2^32 to keep cents-level precision without overflow.
 - `sync(owner)` (anyone can call it) records the current shares. The app adds it to every deposit and before every withdrawal.
-  Using the smaller of recorded and current shares means shares added without a sync earn nothing extra; fees credited to shares
-  that were withdrawn without a sync go into `unassigned` and are shared out with the next bet's fee.
+  pm-AMM's "amount deposited" only grows and a full withdrawal closes the position, so taking money out and putting it back always
+  changes the fingerprint: a funder cannot earn on money that was out of the pool. Fees not credited go into `unassigned` and are
+  shared out with the next bet's fee. Seeds are `pool2` and `funder2` (v2 of the accounts, 5 Dec).
 - `claim` syncs, then pays everything owed to a USDC account the signer owns. Only the funder can claim; nothing is paid out beyond
   what came in (tested at every step of a 300-step random run).
 - Admin: can only move platform fees out of the treasury. No instruction touches reward vaults.
-- Limits: bets placed outside the app skip the fee; a funder who withdraws straight from pm-AMM and re-deposits before anyone syncs
-  them can be credited for the gap; not locked yet.
+- Limits: bets placed outside the app skip the fee; funding right before a big bet and leaving right after is possible (normal
+  liquidity provision, with the pool's price risk); not locked yet; no third-party audit.
 
 ## Trust model
 

@@ -5,12 +5,12 @@
 //! - Fees are shared by pool share at the moment of each bet, with a running "fee per share" total (the standard
 //!   reward-pool method), so a funder's earnings show the moment a bet lands and can be claimed at any time.
 //! - Pool shares are read from the funder's own pm-AMM LpPosition account, never from what the caller says.
-//!   `sync` records them; anyone may call it for anyone. Earnings since the last sync are credited at the SMALLER of
-//!   the recorded and the current shares, so adding shares outside the app earns nothing extra.
+//!   `sync` records them with a fingerprint of the position (shares, amount deposited, pm-AMM's checkpoints); anyone may call
+//!   it for anyone. Earnings since the last sync are credited only if the position is exactly as it was then. Any change made
+//!   without a sync (a deposit, a withdrawal, closing and re-opening the position) earns nothing for that gap, so a funder
+//!   cannot keep earning on money taken out of the pool. The app syncs in the same transaction as every deposit and withdrawal.
 //! - The program can never pay out more than the fees paid into a market's vault.
-//! - Fees credited to recorded shares that were withdrawn are not lost: they are shared out again with the next bet's fee.
-//! - Known limit: a funder who withdraws straight from pm-AMM and re-deposits before anyone syncs them can be credited
-//!   for the time they were out, out of the other funders' share. Any sync of that funder in between stops it.
+//! - Fees not credited that way are not lost: they are shared out again with the next bet's fee.
 //! - The admin can only move the treasury's platform fees. The admin cannot touch reward vaults.
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
@@ -28,6 +28,8 @@ const SHARE_SHIFT: u32 = 32;
 const SCALE: u128 = 1_000_000_000_000_000_000; // 1e18
 /// Largest stake one `pay_fee` accepts: 1,000,000 USDC (6 decimals).
 const MAX_STAKE: u64 = 1_000_000_000_000;
+/// Seeds of the per-market pool and per-funder accounts ("v2": the position fingerprint was added on 5 Dec 2026).
+pub const POOL_SEED: &[u8] = b"pool2"; pub const FUNDER_SEED: &[u8] = b"funder2";
 
 #[program]
 pub mod putup_rewards {
@@ -68,26 +70,26 @@ pub mod putup_rewards {
 
     /// Record `owner`'s current pool share in this market, crediting what they earned since their last sync. Anyone may call it.
     pub fn sync(ctx: Context<Sync>, owner: Pubkey) -> Result<()> {
-        let cur = lp_shares(&ctx.accounts.lp_position, &ctx.accounts.market.key(), &owner)?;
+        let (cur, snap) = lp_shares(&ctx.accounts.lp_position, &ctx.accounts.market.key(), &owner)?;
         let (fb, pb) = (ctx.bumps.funder, ctx.bumps.pool);
-        settle(&mut ctx.accounts.pool, &mut ctx.accounts.funder, ctx.accounts.market.key(), owner, cur, fb, pb)
+        settle(&mut ctx.accounts.pool, &mut ctx.accounts.funder, ctx.accounts.market.key(), owner, cur, snap, fb, pb)
     }
 
-    /// Sync, then send everything this funder has earned in this market to a USDC account they own.
+    /// Sync, then send everything this funder has earned in this market to a USDC account they own (nothing, if nothing is owed).
     pub fn claim(ctx: Context<Claim>) -> Result<()> {
         let owner = ctx.accounts.owner.key(); let mk = ctx.accounts.market.key();
-        let cur = lp_shares(&ctx.accounts.lp_position, &mk, &owner)?;
+        let (cur, snap) = lp_shares(&ctx.accounts.lp_position, &mk, &owner)?;
         let (fb, pb) = (ctx.bumps.funder, ctx.bumps.pool);
-        settle(&mut ctx.accounts.pool, &mut ctx.accounts.funder, mk, owner, cur, fb, pb)?;
+        settle(&mut ctx.accounts.pool, &mut ctx.accounts.funder, mk, owner, cur, snap, fb, pb)?;
         let c = &ctx.accounts.config;
         check_token(&ctx.accounts.vault, &c.mint, &ctx.accounts.pool.key())?;
         check_token(&ctx.accounts.owner_token, &c.mint, &owner)?;
         let f = &mut ctx.accounts.funder; let amount = f.owed;
-        require!(amount > 0, RewardsError::NothingToClaim);
+        if amount == 0 { return Ok(()); } // still synced above: a claim with nothing owed records the position and pays nothing
         f.owed = 0; f.claimed = f.claimed.checked_add(amount).ok_or(RewardsError::Overflow)?;
         ctx.accounts.pool.paid = ctx.accounts.pool.paid.checked_add(amount).ok_or(RewardsError::Overflow)?;
         let bump = ctx.accounts.pool.bump;
-        transfer(&ctx.accounts.vault, &ctx.accounts.owner_token, &ctx.accounts.pool.to_account_info(), &ctx.accounts.token_program, amount, Some(&[b"pool", mk.as_ref(), &[bump]]))?;
+        transfer(&ctx.accounts.vault, &ctx.accounts.owner_token, &ctx.accounts.pool.to_account_info(), &ctx.accounts.token_program, amount, Some(&[POOL_SEED, mk.as_ref(), &[bump]]))?;
         emit!(Claimed { market: mk, owner, amount });
         Ok(())
     }
@@ -101,11 +103,11 @@ pub mod putup_rewards {
     }
 }
 
-/// Credit earnings since the last sync at min(recorded, current) shares, then record the current shares.
-fn settle(p: &mut Account<Pool>, f: &mut Account<Funder>, market: Pubkey, owner: Pubkey, cur: u128, fbump: u8, pbump: u8) -> Result<()> {
+/// Credit earnings since the last sync, on the recorded shares, only if the position is unchanged since then; then record it again.
+fn settle(p: &mut Account<Pool>, f: &mut Account<Funder>, market: Pubkey, owner: Pubkey, cur: u128, snap: [u8; 64], fbump: u8, pbump: u8) -> Result<()> {
     if p.market == Pubkey::default() { p.market = market; p.bump = pbump; }
     if f.owner == Pubkey::default() { f.owner = owner; f.market = market; f.bump = fbump; f.last_acc = p.acc; }
-    let eff = f.shares.min(cur); let d = p.acc - f.last_acc;
+    let eff = if f.snap == snap { f.shares.min(cur) } else { 0 }; let d = p.acc - f.last_acc;
     let earned = eff.checked_mul(d).ok_or(RewardsError::Overflow)? / SCALE;
     // Shares recorded but no longer held earned fees nobody can claim: keep them for the next bet's funders.
     let forfeit = (f.shares - eff).checked_mul(d).ok_or(RewardsError::Overflow)? / SCALE;
@@ -113,19 +115,20 @@ fn settle(p: &mut Account<Pool>, f: &mut Account<Funder>, market: Pubkey, owner:
     f.owed = f.owed.checked_add(u64::try_from(earned).map_err(|_| RewardsError::Overflow)?).ok_or(RewardsError::Overflow)?;
     f.last_acc = p.acc;
     p.total = p.total.checked_sub(f.shares).ok_or(RewardsError::Overflow)?.checked_add(cur).ok_or(RewardsError::Overflow)?;
-    f.shares = cur;
+    f.shares = cur; f.snap = snap;
     Ok(())
 }
 
-/// The owner's pm-AMM pool shares in `market`, in units of 2^32, read from their LpPosition PDA. A missing account is 0.
-fn lp_shares(ai: &AccountInfo, market: &Pubkey, owner: &Pubkey) -> Result<u128> {
+/// The owner's pm-AMM pool shares in `market`, in units of 2^32, read from their LpPosition PDA, and a fingerprint of the
+/// position: its shares, amount deposited and YES/NO checkpoints, as stored (bytes 72..136). A missing account is (0, zeros).
+fn lp_shares(ai: &AccountInfo, market: &Pubkey, owner: &Pubkey) -> Result<(u128, [u8; 64])> {
     let (want, _) = Pubkey::find_program_address(&[b"lp", market.as_ref(), owner.as_ref()], &PM_AMM);
     require_keys_eq!(ai.key(), want, RewardsError::WrongLpPosition);
-    if ai.data_is_empty() { return Ok(0); }
+    if ai.data_is_empty() { return Ok((0, [0u8; 64])); }
     require_keys_eq!(*ai.owner, PM_AMM, RewardsError::WrongLpPosition);
     let d = ai.try_borrow_data()?;
-    require!(d.len() >= 88 && d[..8] == LP_DISC && d[8..40] == owner.to_bytes() && d[40..72] == market.to_bytes(), RewardsError::WrongLpPosition);
-    Ok(u128::from_le_bytes(d[72..88].try_into().unwrap()) >> SHARE_SHIFT)
+    require!(d.len() >= 136 && d[..8] == LP_DISC && d[8..40] == owner.to_bytes() && d[40..72] == market.to_bytes(), RewardsError::WrongLpPosition);
+    Ok((u128::from_le_bytes(d[72..88].try_into().unwrap()) >> SHARE_SHIFT, d[72..136].try_into().unwrap()))
 }
 
 fn check_market(ai: &AccountInfo, mint: &Pubkey) -> Result<()> {
@@ -159,9 +162,9 @@ pub struct Config { pub admin: Pubkey, pub mint: Pubkey, pub funder_bps: u16, pu
 /// `unassigned` = fees forfeited by shares that were withdrawn; added to the next bet's funder fee.
 #[account] #[derive(InitSpace)]
 pub struct Pool { pub market: Pubkey, pub acc: u128, pub total: u128, pub fees: u64, pub paid: u64, pub unassigned: u64, pub bump: u8 }
-/// One per funder per market. `owed` = earned and not yet claimed (USDC, 6 decimals).
+/// One per funder per market. `owed` = earned and not yet claimed (USDC, 6 decimals). `snap` = position fingerprint at the last sync.
 #[account] #[derive(InitSpace)]
-pub struct Funder { pub owner: Pubkey, pub market: Pubkey, pub shares: u128, pub last_acc: u128, pub owed: u64, pub claimed: u64, pub bump: u8 }
+pub struct Funder { pub owner: Pubkey, pub market: Pubkey, pub shares: u128, pub last_acc: u128, pub owed: u64, pub claimed: u64, pub snap: [u8; 64], pub bump: u8 }
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {
@@ -177,7 +180,7 @@ pub struct PayFee<'info> {
     #[account(seeds = [b"config"], bump = config.bump)] pub config: Account<'info, Config>,
     /// CHECK: checked in the handler: a pm-AMM market in the configured USDC
     pub market: UncheckedAccount<'info>,
-    #[account(init_if_needed, payer = bettor, space = 8 + Pool::INIT_SPACE, seeds = [b"pool", market.key().as_ref()], bump)] pub pool: Account<'info, Pool>,
+    #[account(init_if_needed, payer = bettor, space = 8 + Pool::INIT_SPACE, seeds = [POOL_SEED, market.key().as_ref()], bump)] pub pool: Account<'info, Pool>,
     /// CHECK: the bettor's USDC account (the token program checks the bettor owns it)
     #[account(mut)] pub bettor_token: UncheckedAccount<'info>,
     /// CHECK: checked in the handler: USDC account owned by the pool PDA
@@ -194,8 +197,8 @@ pub struct Sync<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     /// CHECK: any pm-AMM market; a pool with no fees is harmless
     #[account(owner = PM_AMM)] pub market: UncheckedAccount<'info>,
-    #[account(init_if_needed, payer = payer, space = 8 + Pool::INIT_SPACE, seeds = [b"pool", market.key().as_ref()], bump)] pub pool: Account<'info, Pool>,
-    #[account(init_if_needed, payer = payer, space = 8 + Funder::INIT_SPACE, seeds = [b"funder", market.key().as_ref(), owner.as_ref()], bump)] pub funder: Account<'info, Funder>,
+    #[account(init_if_needed, payer = payer, space = 8 + Pool::INIT_SPACE, seeds = [POOL_SEED, market.key().as_ref()], bump)] pub pool: Account<'info, Pool>,
+    #[account(init_if_needed, payer = payer, space = 8 + Funder::INIT_SPACE, seeds = [FUNDER_SEED, market.key().as_ref(), owner.as_ref()], bump)] pub funder: Account<'info, Funder>,
     /// CHECK: checked in the handler: the owner's pm-AMM LpPosition PDA for this market (may not exist)
     pub lp_position: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
@@ -206,8 +209,8 @@ pub struct Claim<'info> {
     #[account(seeds = [b"config"], bump = config.bump)] pub config: Account<'info, Config>,
     /// CHECK: any pm-AMM market
     #[account(owner = PM_AMM)] pub market: UncheckedAccount<'info>,
-    #[account(init_if_needed, payer = owner, space = 8 + Pool::INIT_SPACE, seeds = [b"pool", market.key().as_ref()], bump)] pub pool: Account<'info, Pool>,
-    #[account(init_if_needed, payer = owner, space = 8 + Funder::INIT_SPACE, seeds = [b"funder", market.key().as_ref(), owner.key().as_ref()], bump)] pub funder: Account<'info, Funder>,
+    #[account(init_if_needed, payer = owner, space = 8 + Pool::INIT_SPACE, seeds = [POOL_SEED, market.key().as_ref()], bump)] pub pool: Account<'info, Pool>,
+    #[account(init_if_needed, payer = owner, space = 8 + Funder::INIT_SPACE, seeds = [FUNDER_SEED, market.key().as_ref(), owner.key().as_ref()], bump)] pub funder: Account<'info, Funder>,
     /// CHECK: checked in the handler
     pub lp_position: UncheckedAccount<'info>,
     /// CHECK: checked in the handler: USDC account owned by the pool PDA
