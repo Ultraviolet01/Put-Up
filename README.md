@@ -8,6 +8,13 @@ hackathon (submissions close 8 Dec 2026).
 prototype with mock data. Not built: opening a new market from a pasted link, real AI judges, a hosted deployment.
 See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 
+## Check it yourself (no keys)
+
+```bash
+npm run judge
+```
+See: 9 checks, each PASS, FAIL, SKIP or LIMIT with its reason: the Rust and Node test suites, the real-model ruling re-verified against Solana devnet, every recorded devnet transaction, trading closing at the end time, the accuracy numbers recomputed from the source page, and who can resolve a market (today: LIMIT, one key). Needs Node 22 and Rust. GitHub Actions runs it on every push to main (`.github/workflows/judge.yml`).
+
 ## Try it
 
 Requires Rust (stable).

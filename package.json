@@ -1,0 +1,8 @@
+{
+  "name": "putup",
+  "private": true,
+  "type": "module",
+  "description": "Put Up: bet on a claim you just read. Judge run: npm run judge (no secrets).",
+  "license": "MIT",
+  "scripts": { "judge": "node tools/judge/judge.mjs" }
+}
