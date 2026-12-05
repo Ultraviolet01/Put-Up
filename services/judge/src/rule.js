@@ -13,8 +13,10 @@ import { appendAttempt, firstSettled } from './ledger.js';
  * state machine. Returns the resolver's market (status 'settled' with a ruling, 'disputed', or still 'frozen')
  * plus each judge's answer and reason. Nothing here talks to the chain.
  */
-export async function ruleClaim({ claim, sourceUrl, settleOn, challenger = 'cli', bond = 5, env = process.env, today = new Date().toISOString().slice(0, 10), fetcher = fetchSource, judges = loadJudges(env), keys, ask, ledger }) {
+export async function ruleClaim({ claim, sourceUrl, settleOn, challenger = 'cli', bond = 5, env = process.env, today = new Date().toISOString().slice(0, 10), fetcher = fetchSource, judges = loadJudges(env), keys, ask, ledger, expectId }) {
   const c = normalizeClaim(claim); if (!c.ok) throw Object.assign(new Error(c.reason), { code: 'bad_claim' });
+  // For a market read from the chain: the stored text must hash to the market's claim id, or the judges sign nothing.
+  if (expectId && c.id !== expectId) throw Object.assign(new Error(`The text hashes to ${c.id}, not to the market's claim id ${expectId}.`), { code: 'claim_mismatch' });
   const prior = ledger && firstSettled(ledger, c.id);   // the first settled ruling binds: no re-asking until the answer is the one we like
   if (prior) throw Object.assign(new Error(`This claim was already ruled ${prior.ruling} at ${prior.at}. The first settled ruling binds.`), { code: 'already_ruled', prior });
   const src = await fetcher(sourceUrl);

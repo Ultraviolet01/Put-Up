@@ -71,6 +71,11 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
   2. Dispute window (devnet: 5 min). Anyone can post a bond (0.05 SOL). A disputed claim needs every registered judge to sign again on a
      fresh nonce. If the answer flips, the disputer gets the bond back; if not, the first proposer gets it.
   3. `finalize`: the PDA signs pm-AMM's `resolve_market`.
+  - v2 (5 Dec 2026): anyone can create a market (the creator pays rent); the claim text and source are stored on chain in a
+    `ClaimText` account. The chain cannot run the Unicode claim-id rule, so judges check that the stored text hashes to the market's
+    claim id (`ruleClaim({ expectId })`) and sign nothing if it does not; the app warns on such markets.
+  - A disputed claim that every judge has not re-signed after 12 dispute windows can be finalized: the first ruling stands and
+    the bond goes to its proposer. Without this a single silent judge could freeze a market for good.
   - Judge list changes: admin proposes, anyone applies after a 24 h on-chain timelock.
   - No treasury, no withdraw. The creator half of swap fees lands in a token account owned by the PDA, and the program has no
     instruction to move it, so those fees are locked.

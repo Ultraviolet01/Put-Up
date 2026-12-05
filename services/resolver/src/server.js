@@ -7,20 +7,24 @@ const STATUS = { not_found: 404, not_open: 409, not_frozen: 409, already_answere
 
 /** Build the HTTP handler. `registry` lists the allowed judges: [{ id, provider, key }]. */
 /** `extractClaim(url)` (optional) turns a link into { text, id, settleOn, sourceUrl, ... }. Without it a link gets a 422. */
-export function createApp({ registry = [], policy = DEFAULT_POLICY, now = Date.now, extractClaim = null } = {}) {
+export function createApp({ registry = [], policy = DEFAULT_POLICY, now = Date.now, extractClaim = null, linkLimit = 20, trustProxy = process.env.TRUST_PROXY === '1' } = {}) {
   const markets = new Map();
+  // Reading a link costs a model call, so each address gets `linkLimit` reads per hour.
+  const reads = new Map(); const allowRead = (ip) => { const t = now(), w = (reads.get(ip) || []).filter((x) => t - x < 3_600_000); if (w.length >= linkLimit) return false; w.push(t); reads.set(ip, w); return true; };
 
   const route = async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const parts = url.pathname.split('/').filter(Boolean);
     const m = req.method;
 
-    if (m === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true });
+    if (m === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }); return res.end(); }
+    if (m === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true, links: !!extractClaim });
     if (m === 'GET' && url.pathname === '/markets') return send(res, 200, { markets: [...markets.values()].map(view) });
 
     if (m === 'POST' && url.pathname === '/claims') {
       const body = await readJson(req);
       if (body.url) {
+        if (extractClaim && !allowRead((trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress)) return send(res, 429, { error: 'too_many_links', message: 'Too many links from this address in the last hour. Paste the claim text instead.' });
         if (!extractClaim) return send(res, 422, { error: 'url_extraction_unavailable', message: 'This server has no model configured to read links. Paste the claim text.' });
         try { const c = await extractClaim(String(body.url)); return send(res, 200, { ...c, existing: markets.has(c.id) }); }
         catch (e) { return send(res, e.code === 'model_failed' ? 502 : 422, { error: e.code || 'extract_failed', message: e.message }); }

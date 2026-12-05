@@ -20,7 +20,7 @@ const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path
   const save = () => fs.writeFileSync(FILE, JSON.stringify(out, null, 2)); const step = (k, s) => { out.txs[k] = { signature: s, explorer: link(s) }; save(); console.log(k.padEnd(16), link(s)); };
 
   const marketId = randomU48(); const endTs = Math.floor(Date.now() / 1000) + 330;
-  const c = await P.createMarket(provider, { marketId, endTs, claimId: claim.id, collateralMint: mint }); out.marketPda = c.market.toBase58(); step('createMarket', c.signature);
+  const c = await P.createMarket(provider, { marketId, endTs, claimId: claim.id, text: claim.text, source: sourceUrl, collateralMint: mint }); out.marketPda = c.market.toBase58(); step('createMarket', c.signature);
   const m0 = await client.fetchMarket(c.market); out.onChainAuthority = m0.authority.toBase58();
   console.log('market authority', out.onChainAuthority, m0.authority.equals(P.AUTHORITY) ? '(the program, not a wallet)' : '(UNEXPECTED)');
   step('addLiquidity', await client.sendIxs([require('@solana/web3.js').ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), await client.ix.depositLiquidity({ signer: kp.publicKey, market: c.market, amount: 100_000_000, collateralMint: mint })]));

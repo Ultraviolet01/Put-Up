@@ -9,7 +9,7 @@ const idl = require('./putup-idl.json'); const { programId: PM_AMM } = require('
 
 const PUTUP = new PublicKey(idl.address);
 const pda = (...s) => PublicKey.findProgramAddressSync(s.map((x) => (typeof x === 'string' ? Buffer.from(x) : x)), PUTUP)[0];
-const CONFIG = pda('config'), AUTHORITY = pda('authority'); const claimPda = (market) => pda('claim', market.toBuffer());
+const CONFIG = pda('config'), AUTHORITY = pda('authority'); const claimPda = (market) => pda('claim', market.toBuffer()); const textPda = (market) => pda('text', market.toBuffer());
 const vendorBytes = (v) => [...Buffer.concat([Buffer.from(v), Buffer.alloc(16)]).subarray(0, 16)];
 const judgeArg = ({ publicKey, vendor }) => ({ key: [...Buffer.from(publicKey, 'base64url')], vendor: vendorBytes(vendor) });
 const verdictMessage = (claimId, sourceHash, nonce, answer) => Buffer.from(`putup:v1|${claimId}|${sourceHash}|${nonce}|${answer}`, 'utf8');
@@ -26,10 +26,11 @@ async function initialize(provider, { judges, timelockSecs, disputeSecs, bondLam
   return program(provider).methods.initialize(judges.map(judgeArg), new anchor.BN(timelockSecs), new anchor.BN(disputeSecs), new anchor.BN(bondLamports))
     .accountsStrict({ admin: provider.wallet.publicKey, config: CONFIG, authority: AUTHORITY, systemProgram: SystemProgram.programId }).rpc();
 }
-async function createMarket(provider, { marketId, endTs, claimId, initialPriceBps = 5000, collateralMint, rentLamports = 60_000_000 }) {
+/** Anyone can create. `text` is the claim exactly as normalizeClaim returns it; `claimId` must be its id. */
+async function createMarket(provider, { marketId, endTs, claimId, text, source = '', initialPriceBps = 5000, collateralMint, rentLamports = 60_000_000 }) {
   const acc = marketAccounts(marketId, collateralMint);
-  const sig = await program(provider).methods.createMarket(new anchor.BN(marketId), new anchor.BN(endTs), claimId, initialPriceBps, new anchor.BN(rentLamports))
-    .accountsStrict({ admin: provider.wallet.publicKey, config: CONFIG, authority: AUTHORITY, claim: claimPda(acc.market), ...acc }).preInstructions([cu()]).rpc();
+  const sig = await program(provider).methods.createMarket(new anchor.BN(marketId), new anchor.BN(endTs), claimId, initialPriceBps, new anchor.BN(rentLamports), text, source)
+    .accountsStrict({ creator: provider.wallet.publicKey, config: CONFIG, authority: AUTHORITY, claim: claimPda(acc.market), claimText: textPda(acc.market), ...acc }).preInstructions([cu()]).rpc();
   return { signature: sig, market: acc.market };
 }
 /** verdicts: [{ publicKey (base64url raw), signature (base64url) }] all over the same message. */
@@ -44,5 +45,8 @@ async function finalize(provider, { market, proposer, disputer }) {
 }
 const fetchConfig = (provider) => program(provider).account.config.fetchNullable(CONFIG);
 const fetchClaim = (provider, market) => program(provider).account.claim.fetchNullable(claimPda(market));
+const fetchClaimText = (provider, market) => program(provider).account.claimText.fetchNullable(textPda(market));
+/** Every market created through the program since texts were stored on chain: [{ market, creator, text, source }]. */
+async function listMarkets(provider) { return (await program(provider).account.claimText.all()).map(({ account: a }) => ({ market: a.market, creator: a.creator, text: a.text, source: a.source })); }
 
-module.exports = { PUTUP, CONFIG, AUTHORITY, claimPda, verdictMessage, marketAccounts, initialize, createMarket, proposeRuling, finalize, fetchConfig, fetchClaim, judgeArg };
+module.exports = { PUTUP, CONFIG, AUTHORITY, claimPda, textPda, fetchClaimText, listMarkets, verdictMessage, marketAccounts, initialize, createMarket, proposeRuling, finalize, fetchConfig, fetchClaim, judgeArg };

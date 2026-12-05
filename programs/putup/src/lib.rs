@@ -4,7 +4,9 @@
 //! registered judges over "putup:v1|<claim>|<source hash>|<nonce>|<TRUE|FALSE>", from at least
 //! two judges of two different vendors. Then a dispute window: anyone may post a bond, and a
 //! disputed claim needs every registered judge to sign again on a fresh nonce.
-//! The admin can create markets and change the judge list, but only through a public timelock.
+//! Anyone can create a market: the claim text and its source are stored on chain with it.
+//! The admin can only change the judge list, and only through a public timelock.
+//! A dispute that the judges cannot re-rule times out: the first ruling stands.
 //! There is no treasury and no withdraw.
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
@@ -17,6 +19,8 @@ declare_id!("BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh");
 
 pub const PM_AMM: Pubkey = pubkey!("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 pub const MAX_JUDGES: usize = 6;
+/// A disputed claim that every judge has not re-signed after this many dispute windows can be finalized with its first ruling.
+pub const RERULE_WINDOWS: i64 = 12;
 const MARKET_DISC: [u8; 8] = [219, 190, 213, 55, 0, 227, 198, 154];
 const IX_INIT_MARKET: [u8; 8] = [35, 35, 189, 193, 155, 48, 170, 203];
 const IX_RESOLVE: [u8; 8] = [155, 23, 80, 173, 46, 74, 23, 239];
@@ -52,12 +56,16 @@ pub mod putup {
         Ok(())
     }
 
-    /// Create a pm-AMM market whose authority is this program's PDA. The admin pays the rent
-    /// into the PDA first; the PDA then pays pm-AMM and signs as the market's authority.
-    pub fn create_market(ctx: Context<CreateMarket>, market_id: u64, end_ts: i64, claim_id: String, initial_price_bps: u16, rent_lamports: u64) -> Result<()> {
+    /// Anyone can create a pm-AMM market whose authority is this program's PDA. The creator pays the
+    /// rent into the PDA first; the PDA then pays pm-AMM and signs as the market's authority.
+    /// The claim text and its source are stored on chain (ClaimText). Judges check off chain that the
+    /// text hashes to `claim_id` (services/resolver/src/claim.js) and refuse to sign if it does not.
+    pub fn create_market(ctx: Context<CreateMarket>, market_id: u64, end_ts: i64, claim_id: String, initial_price_bps: u16, rent_lamports: u64, text: String, source: String) -> Result<()> {
         require!(rules::is_hex(&claim_id, 16), PutUpError::BadClaimId);
+        require!(text.len() >= 12 && text.len() <= 280 && source.len() <= 200, PutUpError::BadClaimText);
+        require!(end_ts > Clock::get()?.unix_timestamp, PutUpError::BadClaimText);
         let a = &ctx.accounts;
-        anchor_lang::system_program::transfer(CpiContext::new(a.system_program.key(), anchor_lang::system_program::Transfer { from: a.admin.to_account_info(), to: a.authority.to_account_info() }), rent_lamports)?;
+        anchor_lang::system_program::transfer(CpiContext::new(a.system_program.key(), anchor_lang::system_program::Transfer { from: a.creator.to_account_info(), to: a.authority.to_account_info() }), rent_lamports)?;
         let name = format!("putup:{}", claim_id);
         let mut data = IX_INIT_MARKET.to_vec();
         data.extend(market_id.to_le_bytes()); data.extend(end_ts.to_le_bytes());
@@ -72,7 +80,8 @@ pub mod putup {
             a.vault.to_account_info(), a.yes_metadata.to_account_info(), a.no_metadata.to_account_info(), a.token_metadata_program.to_account_info(),
             a.system_program.to_account_info(), a.token_program.to_account_info(), a.rent.to_account_info(), a.pm_amm_program.to_account_info()];
         invoke_signed(&Instruction { program_id: PM_AMM, accounts: metas, data }, &infos, &[&[b"authority", &[a.config.authority_bump]]])?;
-        let market = a.market.key();
+        let (market, creator) = (a.market.key(), a.creator.key());
+        let t = &mut ctx.accounts.claim_text; t.market = market; t.creator = creator; t.text = text; t.source = source; t.bump = ctx.bumps.claim_text;
         let cl = &mut ctx.accounts.claim;
         cl.market = market; cl.claim_id = claim_id.as_bytes().try_into().unwrap(); cl.state = State::Open; cl.bump = ctx.bumps.claim;
         Ok(())
@@ -131,10 +140,17 @@ pub mod putup {
     pub fn finalize(ctx: Context<Finalize>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let (disputer, proposer) = (ctx.accounts.disputer.to_account_info(), ctx.accounts.proposer.to_account_info());
-        let (auth, market, pm, bump) = (ctx.accounts.authority.to_account_info(), ctx.accounts.market.to_account_info(), ctx.accounts.pm_amm_program.to_account_info(), ctx.accounts.config.authority_bump);
+        let (auth, market, pm, bump, dispute_secs) = (ctx.accounts.authority.to_account_info(), ctx.accounts.market.to_account_info(), ctx.accounts.pm_amm_program.to_account_info(), ctx.accounts.config.authority_bump, ctx.accounts.config.dispute_secs);
         let cl = &mut ctx.accounts.claim;
         match cl.state {
             State::Proposed => require!(now >= cl.window_end, PutUpError::WindowOpen),
+            State::Disputed => {
+                // The judges could not all re-sign in time: the first ruling stands and the bond goes to its proposer.
+                require!(now >= cl.window_end + RERULE_WINDOWS * dispute_secs, PutUpError::WindowOpen);
+                require_keys_eq!(proposer.key(), cl.proposer, PutUpError::WrongPayee);
+                cl.answer = cl.first_answer;
+                **cl.to_account_info().try_borrow_mut_lamports()? -= cl.bond; **proposer.try_borrow_mut_lamports()? += cl.bond; cl.bond = 0;
+            }
             State::Reruled => {
                 let flipped = cl.answer != cl.first_answer;
                 let to = if flipped { &disputer } else { &proposer };
@@ -193,6 +209,17 @@ pub struct Claim {
     pub proposer: Pubkey, pub disputer: Pubkey, pub bond: u64, pub bump: u8,
 }
 
+/// The claim as written, stored with the market so nobody has to trust an off-chain copy. Separate from
+/// Claim so markets created before this account existed keep their layout.
+#[account]
+#[derive(InitSpace)]
+pub struct ClaimText {
+    pub market: Pubkey, pub creator: Pubkey,
+    #[max_len(280)] pub text: String,
+    #[max_len(200)] pub source: String,
+    pub bump: u8,
+}
+
 #[derive(Accounts)]
 pub struct Initialize<'info> {
     #[account(mut)] pub admin: Signer<'info>,
@@ -213,11 +240,12 @@ pub struct ApplyJudges<'info> { #[account(mut, seeds = [b"config"], bump = confi
 
 #[derive(Accounts)]
 pub struct CreateMarket<'info> {
-    #[account(mut)] pub admin: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump, has_one = admin)] pub config: Account<'info, Config>,
+    #[account(mut)] pub creator: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)] pub config: Account<'info, Config>,
     /// CHECK: PDA, signs pm-AMM's initialize_market as authority and pays its rent
     #[account(mut, seeds = [b"authority"], bump = config.authority_bump)] pub authority: UncheckedAccount<'info>,
-    #[account(init, payer = admin, space = 8 + Claim::INIT_SPACE, seeds = [b"claim", market.key().as_ref()], bump)] pub claim: Account<'info, Claim>,
+    #[account(init, payer = creator, space = 8 + Claim::INIT_SPACE, seeds = [b"claim", market.key().as_ref()], bump)] pub claim: Account<'info, Claim>,
+    #[account(init, payer = creator, space = 8 + ClaimText::INIT_SPACE, seeds = [b"text", market.key().as_ref()], bump)] pub claim_text: Account<'info, ClaimText>,
     /// CHECK: created by pm-AMM in this instruction
     #[account(mut)] pub market: UncheckedAccount<'info>,
     /// CHECK: checked by pm-AMM
@@ -292,6 +320,7 @@ pub enum PutUpError {
     #[msg("No judge change is pending")] NothingPending,
     #[msg("The judge change is still timelocked")] Timelocked,
     #[msg("Claim id must be 16 lowercase hex characters")] BadClaimId,
+    #[msg("Claim text 12 to 280 bytes, source up to 200, end time in the future")] BadClaimText,
     #[msg("Source hash must be sha256:<64 hex>, nonce 16 hex")] BadVerdictFields,
     #[msg("The market has not reached its end time")] MarketNotEnded,
     #[msg("The market is already resolved")] AlreadyResolved,

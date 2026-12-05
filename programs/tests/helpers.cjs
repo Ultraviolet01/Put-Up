@@ -58,8 +58,9 @@ function makeMint(svm, payer) {
 const data = (svm, pk) => { const a = svm.getAccount(A(pk)); if (!a.exists) throw new Error('no account ' + pk.toBase58()); return Buffer.from(a.data); };
 const balance = (svm, pk) => BigInt(svm.getAccount(A(pk)).lamports);
 function readMarket(svm, market) { const d = data(svm, market); return { authority: new PublicKey(d.subarray(8, 40)), endTs: Number(d.readBigInt64LE(184)), resolved: d[312] !== 0, winningSide: d[313] }; }
-const claimPda = (market) => pda('claim', market.toBuffer());
+const claimPda = (market) => pda('claim', market.toBuffer()); const textPda = (market) => pda('text', market.toBuffer());
 const readClaim = (svm, market) => program.coder.accounts.decode('claim', data(svm, claimPda(market)));
+const readText = (svm, market) => program.coder.accounts.decode('claimText', data(svm, textPda(market)));
 
 module.exports = { anchor, program, pm, PM_AMM, PUTUP, CONFIG, AUTHORITY, SYSVAR_INSTRUCTIONS_PUBKEY, SystemProgram, LAMPORTS_PER_SOL, Keypair, PublicKey,
-  chain, fund, send, data, balance, failed, logs, errName, setTime, now, judge, verdictMessage, sigIx, marketAccounts, makeMint, readMarket, claimPda, readClaim };
+  chain, fund, send, data, balance, failed, logs, errName, setTime, now, judge, verdictMessage, sigIx, marketAccounts, makeMint, readMarket, claimPda, textPda, readClaim, readText };

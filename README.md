@@ -75,6 +75,21 @@ Requires Rust (stable).
    ```
    See: no warnings.
 
+## Open a market from a link (devnet)
+
+1. Start the link reader (needs a model key; Gemini alone is enough to read links):
+   ```bash
+   cd services/judge && GEMINI_API_KEY=... npm run serve
+   ```
+   See: `links are read by Google gemini-3.5-flash-lite`. `curl localhost:8787/health` gives `{"ok":true,"links":true}`.
+2. Open `app/index.html?api=http://127.0.0.1:8787` (or set `window.PUTUP_API` for a hosted reader). Paste a link on the home page.
+   See: "Reading the page", then one proposed claim, a settle date and the source. Edit them. A page with no checkable claim says
+   so and lets you type one. A question, an opinion, a claim with no number or date, or a claim already open is refused.
+3. Connect a wallet with about 0.1 devnet SOL and test USDC, then press "Open it".
+   See: the market opens through Put Up's program with your wallet as creator; the claim text and source are stored on chain; it
+   appears on the home page for everyone (the app lists every market the program created).
+   Link reading costs a model call, so the reader allows 20 links per address per hour (`TRUST_PROXY=1` behind a proxy).
+
 ## Resolve through our own program (devnet)
 
 `programs/putup` resolves pm-AMM markets only from judge signatures it checks on chain. See [docs/DESIGN.md](docs/DESIGN.md), "Solana side".
@@ -84,8 +99,9 @@ Requires Rust (stable).
    cd programs && cargo-build-sbf --manifest-path putup/Cargo.toml && anchor idl build -p putup -o target/idl/putup.json
    cd tests && ./fetch-fixtures.sh && npm ci && npm test
    ```
-   See: 8 tests pass on a local chain with the real pm-AMM program (market authority is the program; one judge, one vendor, a wrong
-   message or an unknown key are refused; dispute and re-ruling; judge timelock). `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
+   See: 9 tests pass on a local chain with the real pm-AMM program (market authority is the program; anyone can create, text stored on
+   chain; one judge, one vendor, a wrong message or an unknown key are refused; dispute and re-ruling; a stuck dispute times out;
+   judge timelock). `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
 2. Full run on devnet with real judges: `cd services/chain && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... node scripts/live-program.cjs "<claim>" https://<source>`
    See: explorer links for createMarket, addLiquidity, bet, proposeRuling, finalize, claimWinnings, then `final settled TRUE`. The
    5 Dec run is in `services/chain/program-run.json`.
@@ -97,7 +113,7 @@ Requires Rust (stable).
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
 | `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 15 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed, demo and live scripts | Built. 11 offline tests, a devnet run with test judges (`demo-run.json`) and one with real models (`live-run.json`) |
-| `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet, 8 lifecycle + 4 rules tests, one real-judge run |
+| `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet (v2: anyone creates, text on chain, dispute timeout), 9 lifecycle + 4 rules tests, one real-judge run |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
 | `app` | The UI. Mock data by default; live devnet markets, bets and redeem with `live.bundle.js` | Live on devnet for browse, bet, redeem |
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |

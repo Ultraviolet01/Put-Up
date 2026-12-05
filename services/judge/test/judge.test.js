@@ -137,3 +137,8 @@ test('the default judges are the two we run: Anthropic and Google, with their re
   const d = loadJudges({}); assert.deepEqual(d.map((j) => [j.id, j.provider, j.kind]), [['judge-a', 'Anthropic', 'anthropic'], ['judge-c', 'Google', 'gemini']]);
   assert.equal(loadJudges({ JUDGES_CONFIG: JSON.stringify([{ id: 'x', provider: 'OpenAI', kind: 'openai', model: 'm' }]) })[0].provider, 'OpenAI');
 });
+test('judges sign nothing when the market text does not hash to its claim id', async () => {
+  const { ruleClaim } = await import('../src/rule.js'); let asked = 0;
+  const e = await ruleClaim({ claim: 'The rate was 4 percent on 1 Jan 2026.', sourceUrl: 'https://x.example/', expectId: '0000000000000000', fetcher: async () => { asked++; }, judges: [], keys: {} }).catch((x) => x);
+  assert.equal(e.code, 'claim_mismatch'); assert.equal(asked, 0);
+});

@@ -2,11 +2,13 @@
 // Everything here is devnet. Wallets: Phantom or Solflare (injected), or a throwaway test wallet kept in localStorage.
 import { Buffer } from 'buffer';
 globalThis.Buffer = Buffer;
-import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { AnchorProvider, Program } from '@anchor-lang/core';
+import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL, SystemProgram, SYSVAR_RENT_PUBKEY, ComputeBudgetProgram } from '@solana/web3.js';
+import { TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { AnchorProvider, Program, BN } from '@anchor-lang/core';
 import putupIdl from './putup-idl.json';
 import { getAssociatedTokenAddressSync } from '@solana/spl-token';
-import { PmAmmClient } from '@pm-amm/sdk';
+import { PmAmmClient, deriveMarketPda, deriveYesMint, deriveNoMint, deriveMarketVault, deriveMetadataPda, METAPLEX_PROGRAM_ID } from '@pm-amm/sdk';
+import { normalizeClaim } from './claimid.js';
 import claims from '../claims.json';
 import { PROGRAM_ID, USDC_MINT, DEVNET_RPC, FAUCET_URL, assertDevnet } from './config.cjs';
 import { quoteSwap, minOutput, marketState } from './quote.cjs';
@@ -17,7 +19,9 @@ const conn = new Connection(assertDevnet(rpc), 'confirmed');
 const readClient = PmAmmClient.readOnly(conn, programId, mint);
 // Put Up's own program (programs/putup): the authority of program markets; resolves only from judge signatures it checks.
 const PUTUP = new PublicKey(putupIdl.address); const ppda = (...s) => PublicKey.findProgramAddressSync(s, PUTUP)[0];
-const CONFIG = ppda(Buffer.from('config')), AUTHORITY = ppda(Buffer.from('authority')); const claimPda = (market) => ppda(Buffer.from('claim'), market.toBuffer());
+const CONFIG = ppda(Buffer.from('config')), AUTHORITY = ppda(Buffer.from('authority')); const claimPda = (market) => ppda(Buffer.from('claim'), market.toBuffer()); const textPda = (market) => ppda(Buffer.from('text'), market.toBuffer());
+// The link reader (services/judge serve.js). Set with ?api=https://… or window.PUTUP_API.
+const API = (new URLSearchParams(location.search).get('api') || globalThis.PUTUP_API || '').replace(/\/$/, '');
 const readProgram = new Program(putupIdl, { connection: conn }); let config = null;
 const MICRO = 1_000_000, DAY = 86400;
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem('putup.' + k)); } catch { return null; } }, set: (k, v) => localStorage.setItem('putup.' + k, JSON.stringify(v)) };
@@ -59,12 +63,22 @@ async function balances() {
 
 /** Load every market listed in claims.json in one RPC call, plus each one's state in Put Up's program. Ids are stable: 1.. in file order. */
 async function loadMarkets() {
-  const ids = Object.keys(claims), pdas = ids.map((i) => new PublicKey(claims[i].marketPda));
+  // claims.json first (stable ids), then every other market created through the program, with its text read from the chain.
+  const all = { ...claims }; const known = new Set(Object.values(claims).map((c) => c.marketPda));
+  const onChain = await readProgram.account.claimText.all().catch(() => []);
+  onChain.sort((a, b) => a.account.market.toBase58().localeCompare(b.account.market.toBase58()));
+  for (const { account: t } of onChain) {
+    const pda = t.market.toBase58(); if (known.has(pda)) continue;
+    const n = await normalizeClaim(t.text); all['chain:' + pda] = { text: t.text, source: t.source, marketPda: pda, resolver: 'program', creator: t.creator.toBase58(), textId: n.ok ? n.id : null };
+  }
+  const ids = Object.keys(all), pdas = ids.map((i) => new PublicKey(all[i].marketPda));
   const [accts, cls, cfg] = await Promise.all([readClient.program.account.market.fetchMultiple(pdas), readProgram.account.claim.fetchMultiple(pdas.map(claimPda)), readProgram.account.config.fetchNullable(CONFIG)]);
   if (cfg) config = { bondSol: Number(cfg.bondLamports) / LAMPORTS_PER_SOL, disputeSecs: Number(cfg.disputeSecs), judges: cfg.judges.length };
   const now = Math.floor(Date.now() / 1000);
-  markets = ids.map((cid, i) => {
-    const a = accts[i], c = claims[cid], cl = cls[i]; if (!a) return null;
+  markets = ids.map((cid0, i) => { let cid = cid0;
+    const a = accts[i], c = all[cid], cl = cls[i]; if (!a) return null;
+    const name = Buffer.from(a.name).toString('utf8').replace(/\0+$/, ''), nameId = (/^putup:([0-9a-f]{16})$/.exec(name) || [])[1] || null;
+    if (cid.startsWith('chain:')) { if (!nameId) return null; cid = nameId; }
     const endTs = Number(a.endTs), st = marketState(a, now), settled = !!a.resolved;
     const byProgram = !!cl && a.authority.equals(AUTHORITY), ps = cl ? Object.keys(cl.state)[0] : null;
     const prog = byProgram ? { state: ps, answer: cl.answer ? 'TRUE' : 'FALSE', firstAnswer: cl.firstAnswer ? 'TRUE' : 'FALSE', windowEnd: Number(cl.windowEnd), proposer: cl.proposer.toBase58(), disputer: cl.disputer.toBase58(), bondSol: Number(cl.bond) / LAMPORTS_PER_SOL } : null;
@@ -73,11 +87,37 @@ async function loadMarkets() {
     if (!settled && prog && ps === 'disputed') status = 'objected';
     return { id: i + 1, claimId: cid, pda: c.marketPda, account: a, claim: c.text, source: c.source, by: dateText(endTs), endTs,
       price: settled ? (a.winningSide === 1 ? 1 : 0) : st.price, status, result: settled ? (a.winningSide === 1 ? 'TRUE' : 'FALSE') : null,
-      via: 'judges', judges: c.judges, srcHash: c.srcHash, vol: c.vol, traders: c.traders, history: c.history, resolver: byProgram ? 'program' : 'wallet', prog, finalizeTx: c.finalizeTx, proposeTx: c.proposeTx, nonce: c.nonce, srcHashFull: c.srcHashFull };
+      textMatches: c.textId === undefined ? true : c.textId === nameId, creator: c.creator, via: 'judges', judges: c.judges, srcHash: c.srcHash, vol: c.vol, traders: c.traders, history: c.history, resolver: byProgram ? 'program' : 'wallet', prog, finalizeTx: c.finalizeTx, proposeTx: c.proposeTx, nonce: c.nonce, srcHashFull: c.srcHashFull };
   }).filter(Boolean);
   return markets;
 }
-const programInfo = () => ({ program: PUTUP.toBase58(), authority: AUTHORITY.toBase58(), config });
+const programInfo = () => ({ program: PUTUP.toBase58(), authority: AUTHORITY.toBase58(), config, api: API });
+
+/** Ask the link reader for one checkable claim on a page: { text, id, settleOn, sourceUrl, note }. */
+async function readLink(url) {
+  if (!API) throw Object.assign(new Error('Link reading is not connected in this build. Paste the claim as text.'), { code: 'no_api' });
+  const r = await fetch(API + '/claims', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => null);
+  if (!r) throw Object.assign(new Error('The link reader did not answer.'), { code: 'fetch_failed' });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.message || j.error || 'The link reader said no.'), { code: j.error || 'http_' + r.status });
+  return j;
+}
+/** Open a market through Put Up's program with the connected wallet, then seed its pool. Returns the market id in the app. */
+async function openMarket({ text, source, endDate, liquidityUsd }) {
+  if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
+  const n = await normalizeClaim(text); if (!n.ok) throw Object.assign(new Error('That claim cannot be settled: ' + n.reason.replace(/_/g, ' ') + '.'), { code: n.reason });
+  const dup = markets.find((m) => m.claimId === n.id && m.status !== 'settled'); if (dup) return { existing: dup.id };
+  const endTs = Math.floor(new Date(endDate + 'T23:59:00Z').getTime() / 1000); if (!(endTs > Date.now() / 1000 + 600)) throw new Error('Pick a settle date in the future.');
+  const marketId = new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getUint32(0) * 65536 + Math.floor(Math.random() * 65536);
+  const market = deriveMarketPda(programId, marketId), yesMint = deriveYesMint(programId, market), noMint = deriveNoMint(programId, market);
+  const sig = await signer().methods.createMarket(new BN(marketId), new BN(endTs), n.id, 5000, new BN(60_000_000), n.text, String(source || '').slice(0, 200))
+    .accountsStrict({ creator: wallet.publicKey, config: CONFIG, authority: AUTHORITY, claim: claimPda(market), claimText: textPda(market), market, collateralMint: mint, yesMint, noMint,
+      vault: deriveMarketVault(programId, market), yesMetadata: deriveMetadataPda(yesMint, METAPLEX_PROGRAM_ID), noMetadata: deriveMetadataPda(noMint, METAPLEX_PROGRAM_ID),
+      tokenMetadataProgram: METAPLEX_PROGRAM_ID, systemProgram: SystemProgram.programId, tokenProgram: TOKEN_PROGRAM_ID, rent: SYSVAR_RENT_PUBKEY, pmAmmProgram: programId })
+    .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 })]).rpc();
+  const lq = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(liquidityUsd * MICRO), collateralMint: mint })]);
+  await loadMarkets(); const m = markets.find((x) => x.pda === market.toBase58());
+  return { signature: sig, liquiditySignature: lq, id: m && m.id };
+}
 const signer = () => { if (!wallet) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' }); return new Program(putupIdl, new AnchorProvider(conn, wallet, { commitment: 'confirmed' })); };
 /** Object to a proposed ruling: posts the bond. The claim then needs every judge to sign again. */
 async function dispute(m) {
@@ -137,4 +177,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };

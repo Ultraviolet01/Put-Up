@@ -19,7 +19,7 @@ const SEEDS = [
     const c = normalizeClaim(s.text); if (!c.ok) throw new Error(s.text + ': ' + c.reason);
     if (claims[c.id]) { console.log('skip', c.id); continue; }
     const endTs = Math.floor(new Date(s.end + 'T23:59:00Z').getTime() / 1000);
-    const r = await P.createMarket(provider, { marketId: randomU48(), endTs, claimId: c.id, initialPriceBps: s.priceBps, collateralMint: mint });
+    const r = await P.createMarket(provider, { marketId: randomU48(), endTs, claimId: c.id, text: c.text, source: s.source, initialPriceBps: s.priceBps, collateralMint: mint });
     const lq = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), await client.ix.depositLiquidity({ signer: kp.publicKey, market: r.market, amount: 100_000_000, collateralMint: mint })]);
     claims[c.id] = { text: c.text, source: s.source, marketPda: r.market.toBase58(), createTx: r.signature, liquidityTx: lq, resolver: 'program' }; save();
     console.log('created', c.id, r.market.toBase58());

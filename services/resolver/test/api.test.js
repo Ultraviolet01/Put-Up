@@ -79,3 +79,17 @@ test('a link is turned into a claim by the extractor, and its failures are expla
     assert.deepEqual([(await call('POST', '/claims', { url: 'https://example.com/opinion' })).status, (await call('POST', '/claims', { url: 'https://example.com/down' })).status], [422, 502]);
   } finally { close(); }
 });
+test('browsers can call it: preflight answers with CORS, and link reads are limited per address', async () => {
+  const extractClaim = async (url) => ({ text: 'Tether holds more than $120B in US Treasury bills.', id: '0123456789abcdef', settleOn: '2026-12-30', sourceUrl: url });
+  const clock = { t: 0 }; const server = createApp({ registry: [], now: () => clock.t, extractClaim, linkLimit: 2 });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const pre = await fetch(base + '/claims', { method: 'OPTIONS', headers: { origin: 'https://app.example', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } });
+    assert.equal(pre.status, 204); assert.equal(pre.headers.get('access-control-allow-origin'), '*'); assert.match(pre.headers.get('access-control-allow-headers'), /content-type/);
+    const post = (h = {}) => fetch(base + '/claims', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify({ url: 'https://example.com/a' }) }).then((r) => r.status);
+    assert.deepEqual([await post(), await post(), await post()], [200, 200, 429]);
+    assert.equal(await post({ 'x-forwarded-for': '9.9.9.9' }), 429, 'a forged forwarding header does not reset the limit');
+    clock.t += 3_600_001; assert.equal(await post(), 200, 'the limit resets after an hour');
+    assert.equal((await (await fetch(base + '/claims', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Bitcoin closed above $90,000 on 31 Dec 2026.' }) })).json()).id.length, 16, 'typed claims are not limited');
+  } finally { server.close(); }
+});

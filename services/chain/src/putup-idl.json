@@ -48,8 +48,10 @@
     {
       "name": "create_market",
       "docs": [
-        "Create a pm-AMM market whose authority is this program's PDA. The admin pays the rent",
-        "into the PDA first; the PDA then pays pm-AMM and signs as the market's authority."
+        "Anyone can create a pm-AMM market whose authority is this program's PDA. The creator pays the",
+        "rent into the PDA first; the PDA then pays pm-AMM and signs as the market's authority.",
+        "The claim text and its source are stored on chain (ClaimText). Judges check off chain that the",
+        "text hashes to `claim_id` (services/resolver/src/claim.js) and refuse to sign if it does not."
       ],
       "discriminator": [
         103,
@@ -63,12 +65,9 @@
       ],
       "accounts": [
         {
-          "name": "admin",
+          "name": "creator",
           "writable": true,
-          "signer": true,
-          "relations": [
-            "config"
-          ]
+          "signer": true
         },
         {
           "name": "config",
@@ -123,6 +122,27 @@
                   97,
                   105,
                   109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim_text",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  101,
+                  120,
+                  116
                 ]
               },
               {
@@ -197,6 +217,14 @@
         {
           "name": "rent_lamports",
           "type": "u64"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
         }
       ]
     },
@@ -631,6 +659,19 @@
       ]
     },
     {
+      "name": "ClaimText",
+      "discriminator": [
+        221,
+        101,
+        206,
+        156,
+        252,
+        4,
+        183,
+        124
+      ]
+    },
+    {
       "name": "Config",
       "discriminator": [
         155,
@@ -726,56 +767,61 @@
     },
     {
       "code": 6005,
+      "name": "BadClaimText",
+      "msg": "Claim text 12 to 280 bytes, source up to 200, end time in the future"
+    },
+    {
+      "code": 6006,
       "name": "BadVerdictFields",
       "msg": "Source hash must be sha256:<64 hex>, nonce 16 hex"
     },
     {
-      "code": 6006,
+      "code": 6007,
       "name": "MarketNotEnded",
       "msg": "The market has not reached its end time"
     },
     {
-      "code": 6007,
+      "code": 6008,
       "name": "AlreadyResolved",
       "msg": "The market is already resolved"
     },
     {
-      "code": 6008,
+      "code": 6009,
       "name": "NotOurMarket",
       "msg": "Not a pm-AMM market created by Put Up"
     },
     {
-      "code": 6009,
+      "code": 6010,
       "name": "BadSignatureInstruction",
       "msg": "Bad ed25519 signature instruction"
     },
     {
-      "code": 6010,
+      "code": 6011,
       "name": "NotEnoughJudges",
       "msg": "Not enough matching judge signatures from enough vendors"
     },
     {
-      "code": 6011,
+      "code": 6012,
       "name": "NonceReused",
       "msg": "A re-ruling needs a fresh nonce"
     },
     {
-      "code": 6012,
+      "code": 6013,
       "name": "WrongState",
       "msg": "Wrong claim state for this step"
     },
     {
-      "code": 6013,
+      "code": 6014,
       "name": "WindowClosed",
       "msg": "The dispute window is closed"
     },
     {
-      "code": 6014,
+      "code": 6015,
       "name": "WindowOpen",
       "msg": "The dispute window is still open"
     },
     {
-      "code": 6015,
+      "code": 6016,
       "name": "WrongPayee",
       "msg": "The bond can only go to the claim's proposer or disputer"
     }
@@ -839,6 +885,38 @@
           {
             "name": "bond",
             "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClaimText",
+      "docs": [
+        "The claim as written, stored with the market so nobody has to trust an off-chain copy. Separate from",
+        "Claim so markets created before this account existed keep their layout."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "text",
+            "type": "string"
+          },
+          {
+            "name": "source",
+            "type": "string"
           },
           {
             "name": "bump",

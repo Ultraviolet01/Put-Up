@@ -14,10 +14,11 @@ async function init(s, judges = [s.A, s.G, s.A2]) {
     .accountsStrict({ admin: s.admin.publicKey, config: CONFIG, authority: AUTHORITY, systemProgram: h.SystemProgram.programId }).instruction();
   return h.send(s.svm, s.admin, [ix]);
 }
-async function create(s, claimId, endIn = 600, signer = s.admin) {
+const TEXT = 'Bitcoin closed above $90,000 on 31 Dec 2026.', SOURCE = 'https://www.coingecko.com/en/coins/bitcoin';
+async function create(s, claimId, endIn = 600, signer = s.admin, text = TEXT) {
   const marketId = Math.floor(Math.random() * 2 ** 40); const acc = h.marketAccounts(marketId, s.mint);
-  const ix = await program.methods.createMarket(new BN(marketId), new BN(h.now(s.svm) + endIn), claimId, 5000, new BN(h.LAMPORTS_PER_SOL / 20))
-    .accountsStrict({ admin: signer.publicKey, config: CONFIG, authority: AUTHORITY, claim: h.claimPda(acc.market), ...acc }).instruction();
+  const ix = await program.methods.createMarket(new BN(marketId), new BN(h.now(s.svm) + endIn), claimId, 5000, new BN(h.LAMPORTS_PER_SOL / 20), text, SOURCE)
+    .accountsStrict({ creator: signer.publicKey, config: CONFIG, authority: AUTHORITY, claim: h.claimPda(acc.market), claimText: h.textPda(acc.market), ...acc }).instruction();
   return { r: h.send(s.svm, signer, [ix]), market: acc.market };
 }
 async function propose(s, market, claimId, signers, { answer = true, nonce = '00112233aabbccdd', msgAnswer = answer, payer = s.runner } = {}) {
@@ -48,10 +49,15 @@ test('the market is created on pm-AMM with our program as its authority, so no w
   assert.equal(h.readMarket(s.svm, market).resolved, false);
 });
 
-test('only the admin creates markets; claim ids must be 16 hex', async () => {
+test('anyone can create a market; its text and source are stored on chain; bad input is refused', async () => {
   const s = setup(); ok(await init(s));
-  errIs((await create(s, '3ce9317f31388d3e', 600, s.stranger)).r, 'ConstraintHasOne');
+  const { r, market } = await create(s, '3ce9317f31388d3e', 600, s.stranger); ok(r);
+  const t = h.readText(s.svm, market); assert.equal(t.text, TEXT); assert.equal(t.source, SOURCE); assert.ok(t.creator.equals(s.stranger.publicKey));
+  assert.ok(h.readMarket(s.svm, market).authority.equals(AUTHORITY));                       // still the program, not the creator
   errIs((await create(s, 'not-hex-at-all!!')).r, 'BadClaimId');
+  errIs((await create(s, '3ce9317f31388d3f', 600, s.admin, 'too short')).r, 'BadClaimText');
+  errIs((await create(s, '3ce9317f31388d40', 600, s.admin, 'x'.repeat(281))).r, 'BadClaimText');
+  errIs((await create(s, '3ce9317f31388d41', -10)).r, 'BadClaimText');                      // end time already passed
 });
 
 test('a ruling needs 2 registered judges from 2 vendors, signing this exact verdict, after the end time', async () => {
@@ -89,6 +95,19 @@ test('disputed: a bond reopens it, every judge must re-sign on a fresh nonce, an
   ok(await finalize(s, market, { proposer: s.runner.publicKey, disputer: s.disputer.publicKey }));
   const m = h.readMarket(s.svm, market); assert.equal(m.resolved, true); assert.equal(m.winningSide, 2);
   const after = h.balance(s.svm, s.disputer.publicKey); assert.ok(before - after < 10_000n, `disputer got the bond back (lost only fees: ${before - after})`);
+});
+
+test('a dispute the judges cannot re-rule times out: the first ruling stands and the bond goes to the proposer', async () => {
+  const s = setup(); ok(await init(s)); const id = 'abcdabcdabcdabcd'; const { market } = await create(s, id);
+  h.setTime(s.svm, h.readMarket(s.svm, market).endTs + 1); ok(await propose(s, market, id, [s.A, s.G], { answer: true }));
+  ok(await dispute(s, market)); const before = h.balance(s.svm, s.runner.publicKey);
+  const who = { proposer: s.runner.publicKey, disputer: s.disputer.publicKey };
+  h.setTime(s.svm, h.now(s.svm) + 60 * 11); errIs(await finalize(s, market, who), 'WindowOpen');          // not yet: 12 windows after the first closes
+  h.setTime(s.svm, h.now(s.svm) + 60 * 3);
+  errIs(await finalize(s, market, { proposer: s.disputer.publicKey, disputer: s.disputer.publicKey }), 'WrongPayee');
+  ok(await finalize(s, market, who));
+  const m = h.readMarket(s.svm, market); assert.equal(m.resolved, true); assert.equal(m.winningSide, 1);   // TRUE, the first ruling
+  assert.ok(h.balance(s.svm, s.runner.publicKey) > before, 'the proposer received the bond');
 });
 
 test('a dispute after the window is refused', async () => {
