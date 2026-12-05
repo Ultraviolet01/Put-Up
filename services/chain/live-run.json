@@ -1,0 +1,65 @@
+{
+  "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 25 basis points to 3.75-4.00 percent.",
+  "claimId": "3ce9317f31388d3e",
+  "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+  "authority": "4ErFXrBLgvhH25qSnzurpeY9B9TzDboddY7NUWTcnUJZ",
+  "network": "devnet",
+  "note": "Judges are real models (see ruling).",
+  "txs": {
+    "createMarket": {
+      "signature": "3HvmgnUTrLBQRYZqPw3hqvqpk9sQwHMy4MfNGf2ojr1hQGoDoqbKKehFSsW8NZbQLHW9H72o6B3Xp1Ev7TRJwNEW",
+      "explorer": "https://explorer.solana.com/tx/3HvmgnUTrLBQRYZqPw3hqvqpk9sQwHMy4MfNGf2ojr1hQGoDoqbKKehFSsW8NZbQLHW9H72o6B3Xp1Ev7TRJwNEW?cluster=devnet"
+    },
+    "bet": {
+      "signature": "2rCn64xmyXcES7fRTvJpabXXsNMquBRCFksxTwwViyxPXf39WeyKsASi5bopxa8xyTxnbBZFRP2D9RfbraQomJSM",
+      "explorer": "https://explorer.solana.com/tx/2rCn64xmyXcES7fRTvJpabXXsNMquBRCFksxTwwViyxPXf39WeyKsASi5bopxa8xyTxnbBZFRP2D9RfbraQomJSM?cluster=devnet"
+    },
+    "resolve yes": {
+      "signature": "UfKgpp8XqGDceqgkX5VrGn76EZShNayh1yXhzHPvhQjGXY7rcMd5mRPf2aYoLb4i3B2Ryu1fzwnFbW9u7jb4kWQ",
+      "explorer": "https://explorer.solana.com/tx/UfKgpp8XqGDceqgkX5VrGn76EZShNayh1yXhzHPvhQjGXY7rcMd5mRPf2aYoLb4i3B2Ryu1fzwnFbW9u7jb4kWQ?cluster=devnet"
+    },
+    "claimWinnings": {
+      "signature": "3k9MntaRis19HUk8W6AaqHW7gSc2jqnE5KExmcKgfqgUDNqCSqMt7BXu8cdS6FFsvZScagKNe1eDKxsDMqiXTnPc",
+      "explorer": "https://explorer.solana.com/tx/3k9MntaRis19HUk8W6AaqHW7gSc2jqnE5KExmcKgfqgUDNqCSqMt7BXu8cdS6FFsvZScagKNe1eDKxsDMqiXTnPc?cluster=devnet"
+    }
+  },
+  "marketPda": "2srbBmFRJi9HToVjLxWNrq7eBUjR8oKK6cX12jcutyna",
+  "ruling": {
+    "status": "settled",
+    "ruling": "TRUE",
+    "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+    "sourceHash": "sha256:1dae1bcfd8e26f0a0986f3d7563675ed0902d1e6385437bd359bd33508362e5b",
+    "nonce": "13ec6426c1dfc939",
+    "judges": [
+      {
+        "provider": "Anthropic",
+        "model": "claude-haiku-5-5",
+        "answer": "TRUE",
+        "reason": "The page's 2026 table lists September 17 with an increase of 25 basis points and a resulting level of 3.75-4.00 percent, consistent with the prior December 11, 2025 level of 3.50-3.75.",
+        "signature": "mKES1IziHx28czQZGxILiAXyzKmf_1PPWxxpLQERsaN20lJCfigjfiuYh79-QgmsEgzmWxvpwlXq63CwX5KdBQ"
+      },
+      {
+        "provider": "OpenAI",
+        "answer": null,
+        "reason": "judge judge-b has no model set",
+        "error": "no_model"
+      },
+      {
+        "provider": "Google",
+        "model": "gemini-3.5-flash-lite",
+        "answer": "TRUE",
+        "reason": "The 2026 table in the page text shows that on September 17, there was an increase of 25 basis points resulting in a level of 3.75-4.00 percent.",
+        "signature": "urVm7-vHos0Z94hqm98phLa5Byz3BZmScvxQ7YdhdiWtARkRXbMHJqqJjTykpJTR95OCtQvBGNRnyawf39tRDQ"
+      }
+    ]
+  },
+  "final": {
+    "pda": "2srbBmFRJi9HToVjLxWNrq7eBUjR8oKK6cX12jcutyna",
+    "name": "putup:3ce9317f31388d3e",
+    "claimId": "3ce9317f31388d3e",
+    "authority": "4ErFXrBLgvhH25qSnzurpeY9B9TzDboddY7NUWTcnUJZ",
+    "endTs": 1796494559,
+    "state": "settled",
+    "result": "TRUE"
+  }
+}

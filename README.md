@@ -71,7 +71,7 @@ Requires Rust (stable).
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
 | `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built. 12 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
-| `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed and demo scripts | Built. 11 offline tests, plus a full devnet run (`demo-run.json`) |
+| `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed, demo and live scripts | Built. 11 offline tests, a devnet run with test judges (`demo-run.json`) and one with real models (`live-run.json`) |
 | `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
 | `app` | The UI. Mock data by default; live devnet markets, bets and redeem with `live.bundle.js` | Live on devnet for browse, bet, redeem |
@@ -90,7 +90,11 @@ Source page: https://www.federalreserve.gov/monetarypolicy/openmarket.htm. Judge
 - Link-to-claim: Gemini and Haiku each proposed claims that are in the page. Both refused example.com. Gemini refused Wikipedia's Bitcoin page; Haiku proposed a block-reward claim from it.
 - Two adapter bugs found by the real calls and fixed with tests: Haiku 5.5 rejects `temperature` (HTTP 400), and its thinking tokens used up `max_tokens` 400 so it often returned no text (default is now 1500).
 
-Not verified: OpenAI (no model set), a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), and anything on devnet with a real ruling (the authority key had no SOL; the faucet needs a browser).
+On devnet with a real ruling: `services/chain/scripts/live.cjs` created a 330-second market, bet 5 test USDC, waited for the end time, ran Haiku and Gemini on the Fed page (both TRUE), resolved the market YES on chain and claimed winnings. The public signatures and each judge's answer are in `services/chain/live-run.json`.
+To repeat it: `cd services/chain && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... node scripts/live.cjs "<claim>" https://<source page>` (needs devnet SOL and test USDC on `.keys/authority.json`; see `node scripts/balance.cjs`).
+See: each step prints a devnet explorer link, then `final settled TRUE`.
+
+Not verified: OpenAI (no model set), a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. The market is resolved by one key (pm-AMM rule); the ruling is public but the chain does not check it.
 
 ## Built during the hackathon
 
