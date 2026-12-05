@@ -253,6 +253,8 @@
 <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 
+<script>// Served over the web (for example Vercel): the link reader answers on the same site at /claims.
+if (!window.PUTUP_API && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.PUTUP_API = location.origin;</script>
 <script src="card-fonts.js" onerror="void 0"></script>
 <script src="live.bundle.js" onerror="void 0"></script>
 <script>
