@@ -21,11 +21,13 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--sans); }
   .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 48px; }
-  header { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "logo wallet" "nav net"; align-items: center; gap: 0 8px; padding: 6px 0 0; }
-  .logo { grid-area: logo; } #wallet-slot { grid-area: wallet; justify-self: end; } .strip { grid-area: nav; } .net { grid-area: net; justify-self: end; }
+  header { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "logo net wallet" "nav nav nav"; align-items: center; gap: 0 10px; padding: 6px 0 0; border-bottom: 1.5px solid var(--rule); margin-bottom: 10px; }
+  .logo { grid-area: logo; } #wallet-slot { grid-area: wallet; justify-self: end; } .strip { grid-area: nav; } .net { grid-area: net; justify-self: start; white-space: nowrap; }
   .logo { display: inline-flex; align-items: center; min-height: 44px; font: 700 20px var(--serif); letter-spacing: -.01em; text-decoration: none; color: var(--ink); }
-  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; font: 14px var(--mono); }
-  .strip a { color: var(--mute); display: inline-flex; align-items: center; min-height: 44px; }
+  .strip { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; gap: 0 18px; font: 14px var(--mono); }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip a { color: var(--mute); display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; text-decoration: none; border-bottom: 2px solid transparent; }
+  .strip a[aria-current=page] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 700; }
   .net { font: 13px var(--mono); color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 2px 6px; }
   h1 { font: 700 30px/1.15 var(--serif); margin: 14px 0 8px; letter-spacing: -.02em; }
   h2 { font: 700 20px/1.25 var(--serif); margin: 26px 0 6px; }
@@ -233,7 +235,7 @@
 <div class="wrap">
   <header>
     <a class="logo" href="#home">Put Up</a>
-    <nav class="strip" aria-label="Main"><a href="#home" data-nav="home">Markets</a><a href="#bets" data-nav="bets">My bets</a><a href="#how" data-nav="how">How it works</a></nav>
+    <nav class="strip" aria-label="Main"><a href="#home" data-nav="home">Markets</a><a href="#bets" data-nav="bets">My bets</a><a href="#how" data-nav="how">How it works</a><a href="#docs" data-nav="docs">Docs</a></nav>
     <span class="net" role="status">devnet · test money</span>
     <div id="wallet-slot"></div>
   </header>
@@ -416,7 +418,7 @@ function runTx(o) {
     $("#sh-retry").onclick = start; $("#sh-close").onclick = closeSheet;
   };
   const done = (sig) => {
-    step = "done"; const applied = o.apply(); if (!applied || !applied.then) { renderHeader(); route(); }
+    step = "done"; if (o.celebrate) confetti(); const applied = o.apply(); if (!applied || !applied.then) { renderHeader(); route(); }
     openSheet(`${head("Done")}<p role="status">${esc(o.doneText)}</p><p class="note">${sig ? `<a href="${LIVE.explorer(sig)}" target="_blank" rel="noopener">View the transaction on Solana Explorer</a>` : "Transaction 4kP2…9aXq on devnet. The real app links this to an explorer."}</p>
       <div class="btnrow">${(o.links || []).map((l) => `<a class="btn" href="${l.href}">${esc(l.label)}</a>`).join("")}<button class="ghost" id="sh-close">Close</button></div>`);
     $("#sh-close").onclick = closeSheet; dlg.querySelectorAll("a.btn").forEach((a) => (a.onclick = closeSheet));
@@ -630,7 +632,7 @@ function loadMyMarkets() {
       list.map((x) => { const m = MARKETS[x.id]; return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
         <div class="meta">${stateChip(m)}${x.created ? `<span>you opened it</span>` : ""}${x.created ? `<span>${x.feesClaimable ? `fees waiting: ${usd(x.fees)}` : "older market: its fees are not paid to the creator"}</span>` : ""}${x.pool !== "0" ? `<span>your pool is in it</span>` : ""}</div>
         <div class="btnrow">${x.feesClaimable && x.fees > 0 ? `<button data-fees="${m.id}">Collect ${usd(x.fees)}</button>` : ""}${x.pool !== "0" ? `<button class="ghost" data-pool="${m.id}">${m.status === "open" ? "Withdraw my pool" : "Collect from my pool"}</button>` : ""}</div></div>`; }).join("");
-    box.querySelectorAll("[data-fees]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.fees]; runTx({ exec: () => LIVE.claimFees(m), title: "Collect creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Collected. The fees are in your wallet.", links: [{ label: "Back to My bets", href: "#bets" }] }); }));
+    box.querySelectorAll("[data-fees]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.fees]; runTx({ celebrate: true, exec: () => LIVE.claimFees(m), title: "Collect creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Collected. The fees are in your wallet.", links: [{ label: "Back to My bets", href: "#bets" }] }); }));
     box.querySelectorAll("[data-pool]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.pool]; let back = null; runTx({ exec: async () => { const r = await LIVE.withdrawPool(m); back = r; return r; }, title: m.status === "open" ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, get doneText() { return back != null ? `${usd(back.usdcBack)} came back to your wallet.${back.leftover ? ` The rest is now ${back.leftover.shares.toFixed(2)} ${word(back.leftover.side)} shares: they pay ${usd(back.leftover.shares)} if it is ${word(back.leftover.side).toLowerCase()}. They show under My bets.` : ""}` : "Done."; }, links: [{ label: "Back to My bets", href: "#bets" }] }); }));
   }).catch((e) => { const box = $("#mm"); if (box) box.innerHTML = `<p class="note">Could not load your markets: ${esc(e.message)}</p>`; });
 }
@@ -654,8 +656,50 @@ function wireFees(m) {
     if (!(f > 0)) { el.textContent = "No fees waiting yet."; return; }
     el.innerHTML = `${usd(f)} waiting. <button class="linkbtn" id="fees">${mine ? "Collect it" : "Send it to the creator"}</button>`; wireFeesBtn(m); }).catch(() => {});
 }
-function wireFeesBtn(m) { const b = $("#fees"); if (b) b.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.claimFees(m), title: "Send creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"], ["To", m.creator.slice(0, 4) + "…" + m.creator.slice(-4)]], apply: refreshLive, doneText: "Sent. The fees are in the creator's wallet." }) : openConnect()); }
+function wireFeesBtn(m) { const b = $("#fees"); if (b) b.onclick = () => (S.wallet ? runTx({ celebrate: LIVE.address() === m.creator, exec: () => LIVE.claimFees(m), title: "Send creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"], ["To", m.creator.slice(0, 4) + "…" + m.creator.slice(-4)]], apply: refreshLive, doneText: "Sent. The fees are in the creator's wallet." }) : openConnect()); }
 const fmtLeft = (l) => (l >= 60 ? `${Math.floor(l / 60)} min ${String(l % 60).padStart(2, "0")} s` : `${l} s`);
+/** Confetti for a win or collected fees. Canvas on top, ignores clicks, about 1.6 s; skipped when the device asks for reduced motion. */
+function confetti() {
+  if (calm()) return; const c = document.createElement("canvas"); c.setAttribute("aria-hidden", "true");
+  c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:visible";
+  document.body.appendChild(c); if (c.showPopover) { c.popover = "manual"; c.showPopover(); } // above an open dialog, which sits in the top layer
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = (c.width = innerWidth * dpr), H = (c.height = innerHeight * dpr), x = c.getContext("2d");
+  const cs = getComputedStyle(document.documentElement), colors = ["--yes", "--no", "--ink", "--focus"].map((v) => cs.getPropertyValue(v).trim() || "#1f6b45").concat(["#e8b931", "#4a7fd4"]);
+  const parts = Array.from({ length: 140 }, (_, i) => { const left = i % 2 === 0; return { x: left ? 0 : W, y: H * 0.75, vx: (left ? 1 : -1) * (6 + Math.random() * 10) * dpr, vy: -(10 + Math.random() * 12) * dpr,
+    w: (6 + Math.random() * 6) * dpr, h: (8 + Math.random() * 8) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[i % colors.length] }; });
+  const t0 = performance.now();
+  (function frame(t) { const k = (t - t0) / 1600; x.clearRect(0, 0, W, H);
+    for (const p of parts) { p.vy += 0.45 * dpr; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.globalAlpha = Math.max(0, 1 - k * k); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); x.restore(); }
+    if (k < 1) requestAnimationFrame(frame); else c.remove(); })(t0);
+}
+/** Docs: what Put Up is, how to use it, how settlement works, and how to check it. Links to the full documents in the repository. */
+function docs() {
+  onWallet = route; view.className = "narrow";
+  const info = LIVE && LIVE.programInfo ? LIVE.programInfo() : null, cfg = info && info.config, repo = "https://github.com/Ultraviolet01/Put-Up";
+  const addr = (a) => `<a href="https://explorer.solana.com/address/${a}?cluster=devnet" target="_blank" rel="noopener" style="font-family:var(--mono)">${a.slice(0, 4)}…${a.slice(-4)}</a>`;
+  view.innerHTML = `${back}<h1>Docs</h1><p class="lede">Everything here runs on Solana devnet with test money.</p>
+    <nav aria-label="On this page" class="btnrow" style="flex-wrap:wrap;gap:6px">${[["d-use", "Use it"], ["d-settle", "How a market settles"], ["d-money", "Money"], ["d-check", "Check it yourself"], ["d-more", "More"]].map(([id, t]) => `<button class="ghost small" data-to="${id}">${t}</button>`).join("")}</nav>
+    <h2 id="d-use">Use it</h2>
+    <ol class="steps"><li><b>Connect a wallet</b> (Phantom, Solflare, or the test wallet). You need a little devnet SOL for fees and test USDC to bet; the wallet sheet has a button for test USDC.</li>
+      <li><b>Bet</b> on a market: pick TRUE or FALSE and an amount from $1 to $1,000. The price is the crowd's odds; a winning share pays $1.</li>
+      <li><b>Open a market</b>: paste a link or a claim on the home page. An AI model proposes one checkable sentence; edit it, pick the date it settles and the source, and open it. You earn 1% of every bet on it.</li>
+      <li><b>After it settles</b>: winners press Redeem in My bets. Creators collect fees and their pool under My bets → My markets.</li></ol>
+    <h2 id="d-settle">How a market settles</h2>
+    <ul class="plain"><li>Betting stops on the settle date.</li><li>Two AI judges from different companies (${judgeNames()}) read the source and each signs TRUE, FALSE or "can't tell".</li>
+      <li>Put Up's program on Solana checks both signatures and only accepts two matching answers from two different companies.</li>
+      <li>Anyone can object during a ${mins()} window by posting a ${cfg ? cfg.bondSol : "small"} SOL bond. Then every judge must sign again; if the answer changes, the objector gets the bond back.</li>
+      <li>After the window, anyone can press Settle. The program, not a person, settles the market.</li></ul>
+    <h2 id="d-money">Money</h2>
+    <table class="sum"><tr><td>Fee on each bet</td><td>2%: 1% to the market's creator, 1% to the pm-AMM DAO</td></tr><tr><td>Bets</td><td>$1 to $1,000</td></tr><tr><td>Opening a market</td><td>about 0.065 devnet SOL, plus a starting pool</td></tr><tr><td>Objecting</td><td>${cfg ? cfg.bondSol : "0.05"} SOL bond</td></tr></table>
+    <h2 id="d-check">Check it yourself</h2>
+    ${info ? `<table class="sum"><tr><td>Put Up program</td><td>${addr(info.program)}, locked: nobody can change its code</td></tr><tr><td>Market program (pm-AMM)</td><td>${addr("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y")}</td></tr>${cfg ? `<tr><td>Judges</td><td>${cfg.judges} registered</td></tr>` : ""}</table>` : ""}
+    <p>From a copy of the repository: <code>npm run judge</code> runs 13 checks against the code and devnet, with no keys. <code>node services/chain/scripts/verify-onchain.cjs</code> checks the program and every market it controls.</p>
+    <h2 id="d-more">More</h2>
+    <ul class="plain"><li><a href="${repo}#readme" target="_blank" rel="noopener">README: run every part yourself</a></li><li><a href="${repo}/blob/main/docs/DESIGN.md" target="_blank" rel="noopener">Design: flow, trust model, limits</a></li>
+      <li><a href="${repo}/blob/main/docs/UX.md" target="_blank" rel="noopener">UX: screens and rules</a></li><li><a href="#how">How it works, in short</a></li></ul>`;
+  // In-page links are buttons: the address bar's # is used for pages.
+  view.querySelectorAll("[data-to]").forEach((b) => (b.onclick = () => { const h = document.getElementById(b.dataset.to); h.setAttribute("tabindex", "-1"); h.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }); h.focus({ preventScroll: true }); }));
+}
 const judgeNames = () => "Claude Haiku and Gemini";
 const mins = () => { const c = LIVE && LIVE.programInfo().config; return c ? `${Math.round(c.disputeSecs / 60)}-minute` : "short"; };
 function whoRules(m) {
@@ -741,7 +785,7 @@ function settled(m) {
   wireConnectInline(); wireFees(m);
   wirePool(m);
   const r = $("#redeem");
-  if (r) r.onclick = () => runTx({ exec: LIVE ? () => LIVE.redeem(m) : null, title: `Redeem ${usd(bet.payout)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You receive", usd(bet.payout)]],
+  if (r) r.onclick = () => runTx({ celebrate: true, exec: LIVE ? () => LIVE.redeem(m) : null, title: `Redeem ${usd(bet.payout)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You receive", usd(bet.payout)]],
     apply: LIVE ? refreshLive : () => { S.wallet.usdc += bet.payout; bet.redeemed = true; }, doneText: `${usd(bet.payout)} is back in your wallet.`, links: [{ label: "See my bets", href: "#bets" }] });
 }
 
@@ -785,7 +829,7 @@ function bets() {
   if (LIVE) loadMyMarkets();
   view.querySelectorAll("[data-redeem]").forEach((btn) => (btn.onclick = () => {
     const b = S.bets[+btn.dataset.redeem];
-    runTx({ exec: LIVE ? () => LIVE.redeem(MARKETS[b.m]) : null, title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
+    runTx({ celebrate: true, exec: LIVE ? () => LIVE.redeem(MARKETS[b.m]) : null, title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
       apply: LIVE ? refreshLive : () => { S.wallet.usdc += b.payout; b.redeemed = true; }, doneText: `${usd(b.payout)} is back in your wallet.`, links: [] });
   }));
 }
@@ -908,10 +952,11 @@ function route() {
   const name = location.hash.slice(1) || "home";
   const mm = name.match(/^market-(\d+)$/), cc = name.match(/^challenge-(\d+)$/), sh = name.match(/^share-(\d+)$/), jj = name.match(/^judge-(\d+)-(\d+)$/);
   let title = "Put money on a claim";
-  if (!ready && !["home", "how", "check"].includes(name)) { onWallet = route; view.className = "wide"; view.innerHTML = `<div aria-busy="true" aria-label="Loading markets"><div class="skel"></div><div class="skel"></div></div>`; document.title = "Loading · Put Up"; return; }
+  if (!ready && !["home", "how", "check", "docs"].includes(name)) { onWallet = route; view.className = "wide"; view.innerHTML = `<div aria-busy="true" aria-label="Loading markets"><div class="skel"></div><div class="skel"></div></div>`; document.title = "Loading · Put Up"; return; }
   if (name === "home") home();
   else if (name === "check") { (LIVE ? liveDraft : draft)(draftInput); title = "Check the claim"; }
   else if (name === "how") { how(); title = "How it works"; }
+  else if (name === "docs") { docs(); title = "Docs"; }
   else if (name === "bets") { bets(); title = "My bets"; }
   else if (mm) { const m = MARKETS[mm[1]]; if (m) { market(m); title = m.claim.slice(0, 60); } else { notFound("We can't find that market."); title = "Not found"; } }
   else if (cc) { challenge(MARKETS[cc[1]]); title = "Ask for a ruling"; }
