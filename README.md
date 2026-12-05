@@ -4,9 +4,10 @@ Bet on a claim you just read. Paste a link or a tweet, put money on whether it's
 the market settles when the claim does. Built for the Solana Perps and Prediction Markets
 hackathon (submissions close 8 Dec 2026).
 
-**Status: early.** Built and tested: the pricing math, the resolver service, and a clickable UI
-prototype with mock data. Not built: opening a new market from a pasted link, real AI judges, a hosted deployment.
-See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
+**Status (5 Dec 2026): working on Solana devnet, test money only.** Built and tested: opening a market from a pasted link,
+betting, two AI judges (Claude Haiku and Gemini) whose signatures our own locked program checks on chain before it settles a
+market, disputes with a bond, creator fees, and a web app for all of it. Not done: a hosted deployment (the app and the link
+reader run locally), mainnet, the explorer "Verified" badge. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 
 ## Check it yourself (no keys)
 
@@ -30,20 +31,21 @@ Requires Rust (stable).
    ```bash
    cd services/resolver && npm test
    ```
-   See: 14 tests pass, including a claim-to-settled run through the HTTP API with real
-   ed25519 signatures.
+   See: 19 tests pass, including a claim-to-settled run through the HTTP API with real
+   ed25519 signatures, 5,000 random inputs and 3,000 concurrent HTTP requests.
 
 3. Start the resolver:
    ```bash
    cd services/resolver && npm start
    curl localhost:8787/health
    ```
-   See: `{"ok":true}`. Judges are read from the `JUDGE_REGISTRY` environment variable.
+   See: `{"ok":true,"links":false}`. Judges are read from the `JUDGE_REGISTRY` environment variable. For link reading, start it
+   from `services/judge` instead (`npm run serve`, below).
 
 4. Open the UI prototype: open `app/index.html` in a browser. It has a phone layout (under 760px), a two-column layout (760px and up) and tables (1024px and up); resize the window to see each.
    See: with `app/live.bundle.js` next to it, the app runs against Solana **devnet**: the home list is
    real pm-AMM markets opened by Put Up's program (`services/chain/claims.json`, made by `scripts/seed-program.cjs`), and connecting a
-   wallet lets you bet and redeem with test USDC. A market after its date shows the judges' proposed ruling with a countdown, an
+   wallet lets you bet ($1 to $1,000) and redeem with test USDC. A market after its date shows the judges' proposed ruling with a countdown, an
    "Object" button (posts the bond) and a "Settle the market" button once the window has passed; anyone can press either.
    The older wallet-resolved markets are listed in `services/chain/claims-wallet.json`. Without the
    bundle it falls back to mock data and the "Prototype controls" panel.
@@ -57,14 +59,14 @@ Requires Rust (stable).
    ```bash
    cd services/chain && npm install && npm test && npm run check
    ```
-   See: 11 tests pass, then a count of pm-AMM markets on Solana devnet.
+   See: 12 tests pass, then a count of pm-AMM markets on Solana devnet.
 
 6. Run the judge tests (mocked models, no keys needed), then try a ruling with real models:
    ```bash
    cd services/judge && npm test
    ANTHROPIC_API_KEY=... npm run rule -- --claim "<claim with a number or date>" --url https://<source page>
    ```
-   See: 15 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
+   See: 18 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
    "no answer", and a ruling needs two matching answers from two different vendors. A second vendor:
    set `GEMINI_API_KEY` (model defaults to `gemini-3.5-flash-lite`, override with `JUDGE_GEMINI_MODEL`), a third vendor can be added through `JUDGES_CONFIG` (a JSON array of judges).
    `npm run serve` starts the resolver with link-to-claim switched on.
@@ -110,10 +112,11 @@ longer exists after the lock, and a Docker build from `solana-verify`; ask Otter
    cd programs && cargo-build-sbf --manifest-path putup/Cargo.toml && anchor idl build -p putup -o target/idl/putup.json
    cd tests && ./fetch-fixtures.sh && npm ci && npm test
    ```
-   See: 13 tests pass on a local chain with the real pm-AMM program (each market's authority is its own program PDA; anyone can create,
+   See: 26 tests pass: 13 lifecycle tests on a local chain with the real pm-AMM program (each market's authority is its own program PDA; anyone can create,
    text stored on chain; one judge, one vendor, a wrong message or an unknown key are refused; dispute and re-ruling; a stuck dispute
    times out; judge timelock; each market pays its own rent; creator fees go to the creator only; admin handover; a market made by the
-   deployed v2 program still resolves after the upgrade). `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
+   deployed v2 program still resolves after the upgrade), 11 attacks, one random-lifecycle run and one money-stress run.
+   `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
    Stress and attack tests (same folder): `node --test adversarial.test.cjs` (11 attacks), `STRESS_RUNS=200 node --test stress.test.cjs`
    (random lifecycles checked step by step against a model), `AMM_SWAPS=300 node --test amm.test.cjs` (random swaps on the real pm-AMM).
    See: all pass. The 5 Dec runs: 200 lifecycles (about 8,000 actions) matched the model; 4 x 300 swaps conserved every micro-USDC and
@@ -132,11 +135,12 @@ longer exists after the lock, and a Docker build from `solana-verify`; ask Otter
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
-| `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 15 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
-| `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed, demo and live scripts | Built. 11 offline tests, a devnet run with test judges (`demo-run.json`) and one with real models (`live-run.json`) |
-| `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet (v3: anyone creates, text on chain, per-market authority, creator fees, dispute timeout, admin handover), 13 lifecycle + 4 rules tests, two real-judge runs (one disputed) |
-| `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
-| `app` | The UI. Mock data by default; live devnet markets, bets and redeem with `live.bundle.js` | Live on devnet for browse, bet, redeem |
+| `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 18 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
+| `services/chain` | pm-AMM and Put Up's program on devnet: quotes, browser bundle, seed, live and verify scripts | Built. 12 offline tests; devnet runs with test judges (`demo-run.json`), real judges (`live-run.json`, `program-run.json`) and a disputed ruling (`v3-run.json`) |
+| `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet and **locked**. 26 tests (lifecycle, attacks, random lifecycles, money stress) + 4 rules tests; two real-judge runs (one disputed); build reproducible |
+| `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory), link reader endpoint | Built. 19 tests, fuzz and load included |
+| `app` | The UI. Mock data by default; with `live.bundle.js`: open from a link, bet, object, settle, redeem, creator fees, pools | Live on devnet, not hosted. axe-core: 0 violations on 8 screens |
+| `tools/judge` | `npm run judge`: 13 no-key checks against the code and devnet | Runs in GitHub Actions on every push |
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |
 | `docs/UX.md` | Screens, rules, edge cases, audit | Written |
 | `docs/HACKATHON.md` | Hackathon rules, links, submission checklist | Written |
@@ -164,12 +168,13 @@ Checks anyone can run (no keys):
 - Judge format: since the run above the verdict is a first line `VERDICT: TRUE|FALSE|UNDETERMINED` (no JSON mode). Same 48 claims, same models: two-vendor rulings 47 right, 0 wrong, 1 none; on 16 pages with injected orders, 15 right, 0 wrong, 1 none. One run each.
 - Trading stops at the end time: `services/chain/post-end-swap.json` holds a devnet swap that pm-AMM refused with `MarketExpired`.
 
-Not verified: a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. The market is resolved by one key (pm-AMM rule); the ruling is public but the chain does not check it.
+Not verified: a third vendor, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. Prompt injection: 16 pages with injected orders, no wrong ruling, one run. Markets made by `live.cjs` and earlier (wallet authority) are resolved by one key; markets made through `programs/putup` are resolved only after the program checks the judges' signatures on chain.
 
 ## Built during the hackathon
 
 Everything in this repository was started on 5 Dec 2026, inside the hackathon window.
-Ideas are credited in [docs/DESIGN.md](docs/DESIGN.md). No code is copied from another project.
+Ideas are credited in [docs/DESIGN.md](docs/DESIGN.md). One file is ported from another project: `services/chain/src/quote.cjs`
+follows pm-AMM's MIT-licensed example helpers (`examples/helpers/pm-amm-helpers.ts`), credited in the file. Nothing else is copied.
 
 ## License
 
