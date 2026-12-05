@@ -100,6 +100,10 @@ Requires Rust (stable).
 It is **locked** (no upgrade authority since 5 Dec 2026). Check the deployed code and everything it owns, no keys needed:
 `cd services/chain && node scripts/verify-onchain.cjs` (add the path of a local build to compare it byte for byte).
 See: `program … is immutable`, the config and judges, nothing pending, and one line per market it controls.
+Rebuild it yourself and compare: `programs/verify-build.sh` (needs the Solana CLI with `cargo-build-sbf` 4.5.0).
+See: sha256 `a41f82b2f2b0d2129ebb1d33e80bc20e1977c262d038cc925f07f008348df8c0` and `deployed code is byte-identical`.
+Not done: the explorer "Verified" badge (OtterSec's registry). It needs a record signed by the program's upgrade authority, which no
+longer exists after the lock, and a Docker build from `solana-verify`; ask OtterSec for locked programs. pm-AMM is not verified either.
 
 1. Build and test (needs the Solana CLI and Anchor 1.2):
    ```bash
