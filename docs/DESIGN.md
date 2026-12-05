@@ -93,7 +93,8 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
   - A re-ruling needs every judge's signature in one transaction, and Solana caps a transaction at 1232 bytes: three signatures fit
     (1216 bytes), four do not. The program allowed six judges, which would have made every dispute end in the timeout. Now at most 3.
   - Quotes: for buys of $1 or more the app's quote is within 0.01% of the fill; for buys under $1 it can be about 2% high, and the bet
-    is then refused by the 1% slippage guard (no money lost).
+    is then refused by the 1% slippage guard (no money lost). So the app's minimum bet is $1 (and $1,000 the maximum), enforced in
+    the page and again in `buy()`.
   - Two markets with the same claim text share rulings: the judges sign the claim id, not the market. Same text, same truth.
   - A long unbroken source link widened the page on phones (fixed).
 - Limits that remain, and why they cannot be fixed in this program:

@@ -530,7 +530,7 @@ function market(m) {
     $("#net").innerHTML = netBanner(); wireNet(update);
     view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
     const bet = $("#bet"), w = word(side);
-    if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; return; }
+    if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; $("#amt-note").textContent = $("#amt-note").dataset.err || "Bets are $1 to $1,000."; return; }
     let fee, shares;
     if (LIVE) { try { const lq = LIVE.quote(m, side, stake); fee = lq.fee; shares = lq.shares; } catch (e) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Betting closed"; return; } }
     else { fee = Math.round(stake * 0.01 * 100) / 100; shares = quoteBuy(m, side, stake - fee); }
@@ -546,8 +546,9 @@ function market(m) {
   view.querySelectorAll(".side").forEach((b) => (b.onclick = () => { side = b.dataset.s; update(); }));
   view.querySelectorAll(".quick button").forEach((b) => (b.onclick = () => { stake = +b.dataset.v; $("#amt").value = stake; $("#amt-note").dataset.err = ""; update(); }));
   $("#amt").oninput = (e) => {
-    const v = parseFloat(e.target.value.replace(",", ".")), ok = v > 0 && v <= 1000;
-    $("#amt-note").dataset.err = e.target.value && !ok ? "Enter an amount from $0.01 to $1,000." : ""; stake = ok ? v : 0; update();
+    // $1 minimum: below $1 the price quote can be about 2% off the fill (measured), and the bet would fail the slippage guard.
+    const v = parseFloat(e.target.value.replace(",", ".")), ok = v >= 1 && v <= 1000;
+    $("#amt-note").dataset.err = e.target.value && !ok ? "Enter an amount from $1 to $1,000." : ""; stake = ok ? v : 0; update();
   };
   $("#bet").onclick = () => {
     if (!S.wallet) return openConnect();

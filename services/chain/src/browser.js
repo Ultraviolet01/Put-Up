@@ -214,6 +214,7 @@ function quote(m, side, stakeUsd) {
   return { shares: q.out / MICRO, fee: q.fee / MICRO, avg: q.out > 0 ? stakeUsd / (q.out / MICRO) : 0, minOut: minOutput(q, 100), raw };
 }
 async function buy(m, side, stakeUsd) {
+  if (!(stakeUsd >= 1 && stakeUsd <= 1000)) throw Object.assign(new Error('Bets are $1 to $1,000.'), { code: 'bad_stake' });
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
   const q = quote(m, side, stakeUsd);
   const sig = await client.send.swap(new PublicKey(m.pda), side === 'YES' ? 'usdcToYes' : 'usdcToNo', q.raw, q.minOut);
