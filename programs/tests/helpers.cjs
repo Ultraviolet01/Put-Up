@@ -6,7 +6,7 @@ const { LiteSVM, FailedTransactionMetadata, Clock } = require('litesvm');
 const { address, lamports, getTransactionDecoder } = require('@solana/kit');
 const A = (pk) => address(pk.toBase58()); const decodeTx = getTransactionDecoder();
 const { Keypair, PublicKey, Transaction, SystemProgram, Ed25519Program, ComputeBudgetProgram, SYSVAR_RENT_PUBKEY, SYSVAR_INSTRUCTIONS_PUBKEY, LAMPORTS_PER_SOL } = require('@solana/web3.js');
-const { TOKEN_PROGRAM_ID, MINT_SIZE, createInitializeMint2Instruction } = require('@solana/spl-token');
+const { TOKEN_PROGRAM_ID, MINT_SIZE, createInitializeMint2Instruction, getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction } = require('@solana/spl-token');
 const anchor = require('@anchor-lang/core');
 const pm = require('../../services/chain/node_modules/@pm-amm/sdk');
 const idl = require('../target/idl/putup.json');
@@ -16,9 +16,9 @@ const pda = (...seeds) => PublicKey.findProgramAddressSync(seeds.map((s) => (typ
 const CONFIG = pda('config'), AUTHORITY = pda('authority');
 const program = new anchor.Program(idl, { connection: {} });
 
-function chain() {
+function chain(putupSo = path.join(__dirname, '../target/deploy/putup.so')) {
   const svm = new LiteSVM();
-  svm.addProgramFromFile(A(PUTUP), path.join(__dirname, '../target/deploy/putup.so'));
+  svm.addProgramFromFile(A(PUTUP), putupSo);
   svm.addProgramFromFile(A(PM_AMM), path.join(__dirname, 'fixtures/pm_amm.so'));
   svm.addProgramFromFile(A(MPL), path.join(__dirname, 'fixtures/mpl_token_metadata.so'));
   return svm;
@@ -57,10 +57,18 @@ function makeMint(svm, payer) {
 }
 const data = (svm, pk) => { const a = svm.getAccount(A(pk)); if (!a.exists) throw new Error('no account ' + pk.toBase58()); return Buffer.from(a.data); };
 const balance = (svm, pk) => BigInt(svm.getAccount(A(pk)).lamports);
+// Tokens and pm-AMM calls for the fee test.
+const pmIdl = require('../../services/chain/node_modules/@pm-amm/sdk/src/idl/pm_amm.json');
+const pmCtx = (mint) => ({ program: new anchor.Program(pmIdl, { connection: {} }), programId: PM_AMM, collateralMint: mint, metaplexProgramId: MPL });
+const ata = (mint, owner) => getAssociatedTokenAddressSync(mint, owner, true);
+const ataIx = (payer, mint, owner) => createAssociatedTokenAccountIdempotentInstruction(payer, ata(mint, owner), owner, mint);
+const mintToIx = (mint, dest, authority, amount) => createMintToInstruction(mint, dest, authority, amount);
+const tokenAmount = (svm, acct) => data(svm, acct).readBigUInt64LE(64);
 function readMarket(svm, market) { const d = data(svm, market); return { authority: new PublicKey(d.subarray(8, 40)), endTs: Number(d.readBigInt64LE(184)), resolved: d[312] !== 0, winningSide: d[313] }; }
+const mauthPda = (market) => pda('mauth', market.toBuffer());
 const claimPda = (market) => pda('claim', market.toBuffer()); const textPda = (market) => pda('text', market.toBuffer());
 const readClaim = (svm, market) => program.coder.accounts.decode('claim', data(svm, claimPda(market)));
 const readText = (svm, market) => program.coder.accounts.decode('claimText', data(svm, textPda(market)));
 
 module.exports = { anchor, program, pm, PM_AMM, PUTUP, CONFIG, AUTHORITY, SYSVAR_INSTRUCTIONS_PUBKEY, SystemProgram, LAMPORTS_PER_SOL, Keypair, PublicKey,
-  chain, fund, send, data, balance, failed, logs, errName, setTime, now, judge, verdictMessage, sigIx, marketAccounts, makeMint, readMarket, claimPda, textPda, readClaim, readText };
+  TOKEN_PROGRAM_ID, chain, fund, send, data, balance, pmCtx, ata, ataIx, mintToIx, tokenAmount, mauthPda, failed, logs, errName, setTime, now, judge, verdictMessage, sigIx, marketAccounts, makeMint, readMarket, claimPda, textPda, readClaim, readText };

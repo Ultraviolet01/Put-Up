@@ -6,7 +6,7 @@ import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL, SystemProgram, SYSVAR
 import { TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { AnchorProvider, Program, BN } from '@anchor-lang/core';
 import putupIdl from './putup-idl.json';
-import { getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from '@solana/spl-token';
 import { PmAmmClient, deriveMarketPda, deriveYesMint, deriveNoMint, deriveMarketVault, deriveMetadataPda, METAPLEX_PROGRAM_ID } from '@pm-amm/sdk';
 import { normalizeClaim } from './claimid.js';
 import claims from '../claims.json';
@@ -19,7 +19,7 @@ const conn = new Connection(assertDevnet(rpc), 'confirmed');
 const readClient = PmAmmClient.readOnly(conn, programId, mint);
 // Put Up's own program (programs/putup): the authority of program markets; resolves only from judge signatures it checks.
 const PUTUP = new PublicKey(putupIdl.address); const ppda = (...s) => PublicKey.findProgramAddressSync(s, PUTUP)[0];
-const CONFIG = ppda(Buffer.from('config')), AUTHORITY = ppda(Buffer.from('authority')); const claimPda = (market) => ppda(Buffer.from('claim'), market.toBuffer()); const textPda = (market) => ppda(Buffer.from('text'), market.toBuffer());
+const CONFIG = ppda(Buffer.from('config')), AUTHORITY = ppda(Buffer.from('authority')); const claimPda = (market) => ppda(Buffer.from('claim'), market.toBuffer()); const textPda = (market) => ppda(Buffer.from('text'), market.toBuffer()); const mauthPda = (market) => ppda(Buffer.from('mauth'), market.toBuffer());
 // The link reader (services/judge serve.js). Set with ?api=https://… or window.PUTUP_API.
 const API = (new URLSearchParams(location.search).get('api') || globalThis.PUTUP_API || '').replace(/\/$/, '');
 const readProgram = new Program(putupIdl, { connection: conn }); let config = null;
@@ -80,7 +80,7 @@ async function loadMarkets() {
     const name = Buffer.from(a.name).toString('utf8').replace(/\0+$/, ''), nameId = (/^putup:([0-9a-f]{16})$/.exec(name) || [])[1] || null;
     if (cid.startsWith('chain:')) { if (!nameId) return null; cid = nameId; }
     const endTs = Number(a.endTs), st = marketState(a, now), settled = !!a.resolved;
-    const byProgram = !!cl && a.authority.equals(AUTHORITY), ps = cl ? Object.keys(cl.state)[0] : null;
+    const byProgram = !!cl && (a.authority.equals(AUTHORITY) || a.authority.equals(mauthPda(new PublicKey(c.marketPda)))), ps = cl ? Object.keys(cl.state)[0] : null;
     const prog = byProgram ? { state: ps, answer: cl.answer ? 'TRUE' : 'FALSE', firstAnswer: cl.firstAnswer ? 'TRUE' : 'FALSE', windowEnd: Number(cl.windowEnd), proposer: cl.proposer.toBase58(), disputer: cl.disputer.toBase58(), bondSol: Number(cl.bond) / LAMPORTS_PER_SOL } : null;
     let status = settled ? 'settled' : now >= endTs ? 'ended' : 'open';
     if (!settled && prog && (ps === 'proposed' || ps === 'reruled')) status = 'ruling';
@@ -90,6 +90,35 @@ async function loadMarkets() {
       textMatches: c.textId === undefined ? true : c.textId === nameId, creator: c.creator, via: 'judges', judges: c.judges, srcHash: c.srcHash, vol: c.vol, traders: c.traders, history: c.history, resolver: byProgram ? 'program' : 'wallet', prog, finalizeTx: c.finalizeTx, proposeTx: c.proposeTx, nonce: c.nonce, srcHashFull: c.srcHashFull };
   }).filter(Boolean);
   return markets;
+}
+/** The connected wallet's pool in a market (LP shares), or 0. */
+// Shares are u128 and can exceed 2^53, so they stay a decimal string (a JS Number would turn into 1e+21, which the SDK rejects).
+async function myPool(m) { if (!client) return '0'; const p = await readClient.fetchLpPosition(new PublicKey(m.pda), wallet.publicKey).catch(() => null); return p ? p.shares.toString() : '0'; }
+/** Take the connected wallet's pool back.
+ * Before the end time: burn the LP shares (pm-AMM returns YES and NO tokens), then turn matched pairs back into USDC.
+ * After the end time pm-AMM refuses withdrawals (MarketAlreadyResolved), so: collect residuals, then redeem the winning side. */
+async function withdrawPool(m) {
+  if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
+  const market = new PublicKey(m.pda), shares = await myPool(m); const sigs = [];
+  if (m.status === 'open') {
+    if (shares !== '0') sigs.push(await client.send.withdrawLiquidity(market, shares));
+    const bal = async (mt) => BigInt((await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mt, wallet.publicKey)).catch(() => ({ value: { amount: '0' } }))).value.amount);
+    const [y, n] = await Promise.all([bal(m.account.yesMint), bal(m.account.noMint)]); const pair = y < n ? y : n;
+    if (pair > 0n) sigs.push(await client.send.redeemPair(market, Number(pair)));
+  } else {
+    sigs.push(await client.send.claimLpResiduals(market)); if (m.status === 'settled') sigs.push(await client.send.claimWinnings(market));
+  }
+  if (!sigs.length) throw new Error('You have no pool in this market.');
+  return { signature: sigs[sigs.length - 1], signatures: sigs };
+}
+/** Send a market's creator fees to its creator (anyone can press it). Only for markets with their own authority (v3). */
+async function claimFees(m) {
+  if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
+  const market = new PublicKey(m.pda), mauth = mauthPda(market); if (!m.account.authority.equals(mauth) || !m.creator) throw new Error('This market has no separate creator fees.');
+  const creator = new PublicKey(m.creator), fee = getAssociatedTokenAddressSync(mint, mauth, true), dest = getAssociatedTokenAddressSync(mint, creator, true);
+  const sig = await signer().methods.claimCreatorFees().accountsStrict({ market, claimText: textPda(market), authority: mauth, feeAccount: fee, creatorAccount: dest, tokenProgram: TOKEN_PROGRAM_ID })
+    .preInstructions([createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, fee, mauth, mint), createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, dest, creator, mint)]).rpc();
+  return { signature: sig };
 }
 const programInfo = () => ({ program: PUTUP.toBase58(), authority: AUTHORITY.toBase58(), config, api: API });
 
@@ -110,7 +139,7 @@ async function openMarket({ text, source, endDate, liquidityUsd }) {
   const marketId = new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getUint32(0) * 65536 + Math.floor(Math.random() * 65536);
   const market = deriveMarketPda(programId, marketId), yesMint = deriveYesMint(programId, market), noMint = deriveNoMint(programId, market);
   const sig = await signer().methods.createMarket(new BN(marketId), new BN(endTs), n.id, 5000, new BN(60_000_000), n.text, String(source || '').slice(0, 200))
-    .accountsStrict({ creator: wallet.publicKey, config: CONFIG, authority: AUTHORITY, claim: claimPda(market), claimText: textPda(market), market, collateralMint: mint, yesMint, noMint,
+    .accountsStrict({ creator: wallet.publicKey, config: CONFIG, authority: mauthPda(market), claim: claimPda(market), claimText: textPda(market), market, collateralMint: mint, yesMint, noMint,
       vault: deriveMarketVault(programId, market), yesMetadata: deriveMetadataPda(yesMint, METAPLEX_PROGRAM_ID), noMetadata: deriveMetadataPda(noMint, METAPLEX_PROGRAM_ID),
       tokenMetadataProgram: METAPLEX_PROGRAM_ID, systemProgram: SystemProgram.programId, tokenProgram: TOKEN_PROGRAM_ID, rent: SYSVAR_RENT_PUBKEY, pmAmmProgram: programId })
     .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 })]).rpc();
@@ -126,7 +155,7 @@ async function dispute(m) {
 }
 /** Anyone can finish a ruling once its window has passed: the program signs pm-AMM's resolve. */
 async function finalize(m) {
-  const sig = await signer().methods.finalize().accountsStrict({ config: CONFIG, authority: AUTHORITY, claim: claimPda(new PublicKey(m.pda)), market: new PublicKey(m.pda),
+  const sig = await signer().methods.finalize().accountsStrict({ config: CONFIG, authority: m.account.authority, claim: claimPda(new PublicKey(m.pda)), market: new PublicKey(m.pda),
     proposer: new PublicKey(m.prog.proposer), disputer: new PublicKey(m.prog.disputer), pmAmmProgram: programId }).rpc();
   return { signature: sig };
 }
@@ -177,4 +206,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };

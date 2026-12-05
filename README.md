@@ -13,7 +13,7 @@ See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 ```bash
 npm run judge
 ```
-See: 11 checks, each PASS, FAIL, SKIP or LIMIT with its reason: the Rust and Node test suites, the real-model ruling re-verified against Solana devnet, every recorded devnet transaction, trading closing at the end time, the accuracy numbers recomputed from the source page, who can resolve a market (our program, not a wallet), the program-resolved ruling re-checked from the chain, and the program's own tests (the LiteSVM part needs the Solana toolchain and is skipped without it). Needs Node 22 and Rust. GitHub Actions runs it on every push to main (`.github/workflows/judge.yml`).
+See: 12 checks, each PASS, FAIL, SKIP or LIMIT with its reason: the Rust and Node test suites, the real-model ruling re-verified against Solana devnet, every recorded devnet transaction, trading closing at the end time, the accuracy numbers recomputed from the source page, who can resolve a market (our program, not a wallet), the program-resolved rulings re-checked from the chain (including a disputed one), and the program's own tests (the LiteSVM part needs the Solana toolchain and is skipped without it). Needs Node 22 and Rust. GitHub Actions runs it on every push to main (`.github/workflows/judge.yml`).
 
 ## Try it
 
@@ -99,12 +99,18 @@ Requires Rust (stable).
    cd programs && cargo-build-sbf --manifest-path putup/Cargo.toml && anchor idl build -p putup -o target/idl/putup.json
    cd tests && ./fetch-fixtures.sh && npm ci && npm test
    ```
-   See: 9 tests pass on a local chain with the real pm-AMM program (market authority is the program; anyone can create, text stored on
-   chain; one judge, one vendor, a wrong message or an unknown key are refused; dispute and re-ruling; a stuck dispute times out;
-   judge timelock). `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
+   See: 13 tests pass on a local chain with the real pm-AMM program (each market's authority is its own program PDA; anyone can create,
+   text stored on chain; one judge, one vendor, a wrong message or an unknown key are refused; dispute and re-ruling; a stuck dispute
+   times out; judge timelock; each market pays its own rent; creator fees go to the creator only; admin handover; a market made by the
+   deployed v2 program still resolves after the upgrade). `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
 2. Full run on devnet with real judges: `cd services/chain && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... node scripts/live-program.cjs "<claim>" https://<source>`
    See: explorer links for createMarket, addLiquidity, bet, proposeRuling, finalize, claimWinnings, then `final settled TRUE`. The
    5 Dec run is in `services/chain/program-run.json`.
+3. Full run with a dispute: `node scripts/live-v3.cjs "<claim>" https://<source>`, then in the app press **Object** during the window
+   and **Settle the market** after the re-ruling.
+   See: the judges read the claim text from the chain, rule, the objection posts the bond, both judges re-sign on a new nonce, the
+   market settles, the pool and the creator fees are paid out. The 5 Dec run (Object and Settle pressed in the app) is in
+   `services/chain/v3-run.json`.
 
 ## What is here
 
@@ -113,7 +119,7 @@ Requires Rust (stable).
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
 | `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 15 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed, demo and live scripts | Built. 11 offline tests, a devnet run with test judges (`demo-run.json`) and one with real models (`live-run.json`) |
-| `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet (v2: anyone creates, text on chain, dispute timeout), 9 lifecycle + 4 rules tests, one real-judge run |
+| `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet (v3: anyone creates, text on chain, per-market authority, creator fees, dispute timeout, admin handover), 13 lifecycle + 4 rules tests, two real-judge runs (one disputed) |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
 | `app` | The UI. Mock data by default; live devnet markets, bets and redeem with `live.bundle.js` | Live on devnet for browse, bet, redeem |
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |

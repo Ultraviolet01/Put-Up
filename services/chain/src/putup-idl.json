@@ -8,6 +8,73 @@
   },
   "instructions": [
     {
+      "name": "accept_admin",
+      "docs": [
+        "The new admin signs to accept, after the timelock. This proves the new key works before the old one stops counting."
+      ],
+      "discriminator": [
+        112,
+        42,
+        45,
+        90,
+        116,
+        181,
+        13,
+        170
+      ],
+      "accounts": [
+        {
+          "name": "new_admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "apply_judges",
       "docs": [
         "Anyone can apply a pending judge list once its timelock has passed."
@@ -46,10 +113,86 @@
       "args": []
     },
     {
+      "name": "claim_creator_fees",
+      "docs": [
+        "Send a market's creator fees (pm-AMM pays half of each swap fee to the market's authority) to the",
+        "market's creator. Anyone can call it; only the creator's token account can receive."
+      ],
+      "discriminator": [
+        0,
+        23,
+        125,
+        234,
+        156,
+        118,
+        134,
+        89
+      ],
+      "accounts": [
+        {
+          "name": "market"
+        },
+        {
+          "name": "claim_text",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  117,
+                  116,
+                  104
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "fee_account",
+          "writable": true
+        },
+        {
+          "name": "creator_account",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "create_market",
       "docs": [
-        "Anyone can create a pm-AMM market whose authority is this program's PDA. The creator pays the",
-        "rent into the PDA first; the PDA then pays pm-AMM and signs as the market's authority.",
+        "Anyone can create a pm-AMM market whose authority is a PDA of this program for that market only",
+        "(seeds \"mauth\", market). The creator pays the rent into it; it then pays pm-AMM and signs as authority.",
         "The claim text and its source are stored on chain (ClaimText). Judges check off chain that the",
         "text hashes to `claim_id` (services/resolver/src/claim.js) and refuse to sign if it does not."
       ],
@@ -95,16 +238,16 @@
               {
                 "kind": "const",
                 "value": [
+                  109,
                   97,
                   117,
                   116,
-                  104,
-                  111,
-                  114,
-                  105,
-                  116,
-                  121
+                  104
                 ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
               }
             ]
           }
@@ -333,25 +476,7 @@
           }
         },
         {
-          "name": "authority",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  117,
-                  116,
-                  104,
-                  111,
-                  114,
-                  105,
-                  116,
-                  121
-                ]
-              }
-            ]
-          }
+          "name": "authority"
         },
         {
           "name": "claim",
@@ -483,6 +608,85 @@
       ]
     },
     {
+      "name": "propose_admin",
+      "docs": [
+        "Start handing the admin role to a new key. It takes effect only when that key accepts, after the timelock."
+      ],
+      "discriminator": [
+        121,
+        214,
+        199,
+        212,
+        87,
+        39,
+        117,
+        234
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  100,
+                  109,
+                  105,
+                  110,
+                  95,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "new_admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "propose_judges",
       "docs": [
         "Start a judge-list change. It takes effect only after `timelock_secs`, so anyone can see it coming."
@@ -578,25 +782,7 @@
           }
         },
         {
-          "name": "authority",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  117,
-                  116,
-                  104,
-                  111,
-                  114,
-                  105,
-                  116,
-                  121
-                ]
-              }
-            ]
-          }
+          "name": "authority"
         },
         {
           "name": "claim",
@@ -646,6 +832,19 @@
   ],
   "accounts": [
     {
+      "name": "AdminChange",
+      "discriminator": [
+        138,
+        100,
+        58,
+        154,
+        21,
+        171,
+        41,
+        232
+      ]
+    },
+    {
       "name": "Claim",
       "discriminator": [
         155,
@@ -686,6 +885,32 @@
     }
   ],
   "events": [
+    {
+      "name": "AdminProposed",
+      "discriminator": [
+        129,
+        249,
+        226,
+        227,
+        199,
+        82,
+        110,
+        243
+      ]
+    },
+    {
+      "name": "CreatorFeesPaid",
+      "discriminator": [
+        131,
+        136,
+        87,
+        222,
+        222,
+        253,
+        202,
+        129
+      ]
+    },
     {
       "name": "Disputed",
       "discriminator": [
@@ -753,7 +978,7 @@
     {
       "code": 6002,
       "name": "NothingPending",
-      "msg": "No judge change is pending"
+      "msg": "Nothing is pending for this key"
     },
     {
       "code": 6003,
@@ -827,6 +1052,42 @@
     }
   ],
   "types": [
+    {
+      "name": "AdminChange",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "new_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposed_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AdminProposed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "new_admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "effective_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
     {
       "name": "Claim",
       "type": {
@@ -977,6 +1238,26 @@
           {
             "name": "authority_bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreatorFeesPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
           }
         ]
       }

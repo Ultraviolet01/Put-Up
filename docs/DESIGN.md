@@ -76,13 +76,25 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
     claim id (`ruleClaim({ expectId })`) and sign nothing if it does not; the app warns on such markets.
   - A disputed claim that every judge has not re-signed after 12 dispute windows can be finalized: the first ruling stands and
     the bond goes to its proposer. Without this a single silent judge could freeze a market for good.
+  - v3 (5 Dec 2026): each new market has its own authority PDA (seeds `mauth`, market). The creator pays that market's rent into it,
+    so nobody can spend rent another creator paid. pm-AMM pays the creator half of the swap fee to the market authority, so each
+    market's fees sit in its own account; `claim_creator_fees` (anyone can call it) sends them to the creator recorded in `ClaimText`.
+    Markets created before v3 keep the shared authority (`7w39…`) and still resolve (tested by creating one with the deployed v2
+    program and finalizing it with v3).
+  - Admin handover: the admin names a new key; after the 24 h timelock that key signs to accept. The old key then has no power.
   - Judge list changes: admin proposes, anyone applies after a 24 h on-chain timelock.
+  - Learned on devnet: pm-AMM refuses `withdraw_liquidity` once a market is resolved (`MarketAlreadyResolved`). An LP takes the pool
+    back before the end time (YES+NO tokens, matched pairs redeemed for USDC), or after it collects residuals and redeems the
+    winning side (the 5 Dec v3 run returned 98.19 of a 100 USDC pool that way).
   - No treasury, no withdraw. The creator half of swap fees lands in a token account owned by the PDA, and the program has no
     instruction to move it, so those fees are locked.
   - Old markets (before this program) were created by a wallet and stay wallet-resolved.
-- Limits that remain: the judge keys are held by Put Up's service (Anthropic and Google do not sign answers), so the chain checks our
-  judge keys, not the vendors'. The program can still be upgraded by the deployer key. A market whose judges never agree is never
-  resolved (pm-AMM cannot void a plain market).
+- Limits that remain, and why they cannot be fixed in this program:
+  - The judge keys are held by Put Up's service. Anthropic and Google return unsigned answers, so a service must sign for each model;
+    the chain checks our judge keys, not the vendors'. Closing this needs providers that sign their own output (as NEAR AI's TEE does).
+  - A market that is never ruled on (no two judges ever agree) is never resolved: pm-AMM has no way to void a plain market, and our
+    program can only call the instructions pm-AMM has. Disputed claims do time out (first ruling stands).
+  - The program can still be upgraded by the deployer key until it is locked.
 
 ## Accounts (planned, own program: dropped)
 

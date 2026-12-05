@@ -39,7 +39,7 @@ await check(5, 'real-model ruling matches the chain (live-run.json)', () => {
 await check(6, 'recorded devnet transactions exist and succeeded', async () => {
   const { Connection } = require('@solana/web3.js'); const c = new Connection('https://api.devnet.solana.com', 'confirmed');
   const sigs = [];
-  for (const f of ['live-run.json', 'demo-run.json', 'program-run.json'].filter((x) => existsSync(at('services/chain', x)))) { const j = JSON.parse(readFileSync(at('services/chain', f), 'utf8')); for (const [k, v] of Object.entries(j.txs)) sigs.push([`${f}:${k}`, v.signature]); }
+  for (const f of ['live-run.json', 'demo-run.json', 'program-run.json', 'v3-run.json'].filter((x) => existsSync(at('services/chain', x)))) { const j = JSON.parse(readFileSync(at('services/chain', f), 'utf8')); for (const [k, v] of Object.entries(j.txs)) sigs.push([`${f}:${k}`, v.signature]); }
   const pe = JSON.parse(readFileSync(at('services/chain/post-end-swap.json'), 'utf8')); sigs.push(['post-end-swap:create', pe.createTx], ['post-end-swap:swap before end', pe.swapBeforeEnd.signature]);
   const st = (await c.getSignatureStatuses(sigs.map((s) => s[1]), { searchTransactionHistory: true })).value;
   const bad = sigs.filter((s, i) => !st[i] || st[i].err); return [bad.length ? 'FAIL' : 'PASS', bad.length ? 'missing or failed: ' + bad.map((b) => b[0]).join(', ') : `${sigs.length} of ${sigs.length} found, none failed`];
@@ -83,6 +83,20 @@ await check(10, 'program-resolved ruling matches the chain (program-run.json)', 
   const registered = valid.filter((j) => cfg.judges.some((k) => Buffer.from(k.key).toString('base64url') === j.publicKey));
   const ok = valid.length === signed.length && registered.length >= 2 && 'final' in cl.state && v.result === R.ruling && (cl.answer ? 'TRUE' : 'FALSE') === R.ruling;
   return [ok ? 'PASS' : 'FAIL', `${valid.length}/${signed.length} judge signatures valid, ${registered.length} of them registered in the program's config; claim state ${Object.keys(cl.state)[0]}, answer ${cl.answer ? 'TRUE' : 'FALSE'}; market ${v.state} ${v.result}; judges ruled ${R.ruling}`];
+});
+// 12. The v3 run with a dispute (v3-run.json), re-checked from the chain: own authority PDA, two rulings with valid registered signatures, objected, final.
+await check(12, 'v3 run: dispute, re-ruling and settlement match the chain (v3-run.json)', async () => {
+  if (!existsSync(at('services/chain/v3-run.json'))) return ['SKIP', 'no v3 run recorded yet'];
+  const { PublicKey, Connection } = require('@solana/web3.js'); const { AnchorProvider } = require('@anchor-lang/core'); const { readClient, viewMarket } = require('./src/chain.cjs');
+  const P = require(at('services/chain/src/putup.cjs')); const { verifyVerdict } = await import(at('services/resolver/src/verdict.js'));
+  const r = JSON.parse(readFileSync(at('services/chain/v3-run.json'), 'utf8')); const market = new PublicKey(r.marketPda);
+  const provider = new AnchorProvider(new Connection('https://api.devnet.solana.com', 'confirmed'), { publicKey: PublicKey.default }, {});
+  const [cfg, cl, t, acct] = await Promise.all([P.fetchConfig(provider), P.fetchClaim(provider, market), P.fetchClaimText(provider, market), readClient().fetchMarket(market)]);
+  const reg = new Set(cfg.judges.map((k) => Buffer.from(k.key).toString('base64url')));
+  const sigs = r.rulings.map((x) => x.judges.filter((j) => j.answer).filter((j) => reg.has(j.publicKey) && verifyVerdict({ publicKey: j.publicKey, marketId: r.claimId, sourceHash: x.sourceHash, nonce: x.nonce, answer: j.answer, signature: j.signature })).length);
+  const v = viewMarket(market, acct); const ownAuth = acct.authority.equals(P.mauthPda(market));
+  const ok = ownAuth && r.rulings.length === 2 && sigs.every((n) => n >= 2) && r.rulings[0].nonce !== r.rulings[1].nonce && cl.disputer.toBase58() === r.disputer && 'final' in cl.state && v.result === r.rulings[1].ruling && t.text === r.claim;
+  return [ok ? 'PASS' : 'FAIL', `authority is the market's own PDA: ${ownAuth}; text on chain matches: ${t.text === r.claim}; rulings ${r.rulings.length} with ${sigs.join(' and ')} valid registered signatures on different nonces; objected by ${cl.disputer.toBase58().slice(0, 4)}…; claim ${Object.keys(cl.state)[0]}; market ${v.state} ${v.result}; creator fees paid ${r.creatorFeesPaid} USDC`];
 });
 // 11. The program's own tests: pure rules natively, and the full lifecycle against the real pm-AMM in LiteSVM.
 await check(11, 'program tests (programs/putup)', () => {

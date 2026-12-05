@@ -1,0 +1,119 @@
+{
+  "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 25 basis points to 3.75-4.00 percent.",
+  "claimId": "3ce9317f31388d3e",
+  "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+  "program": "BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh",
+  "network": "devnet",
+  "txs": {
+    "createMarket": {
+      "signature": "BD6FJjcYXfB8MXXxk9VgbfEXNLxpBVvx76egXq9ru3J6cnp7e5nNVoZPm6Bmv73A82QrU1QKLG1oF6CMUvCStBU",
+      "explorer": "https://explorer.solana.com/tx/BD6FJjcYXfB8MXXxk9VgbfEXNLxpBVvx76egXq9ru3J6cnp7e5nNVoZPm6Bmv73A82QrU1QKLG1oF6CMUvCStBU?cluster=devnet"
+    },
+    "addLiquidity": {
+      "signature": "3NB4PAbKn9159fireJRJbJKYokYE5ZWxxyckXzbu6oksGbpwEkT79Mk1dAwYUNQn56HC1Ed82oDrLex7ospFhtJ5",
+      "explorer": "https://explorer.solana.com/tx/3NB4PAbKn9159fireJRJbJKYokYE5ZWxxyckXzbu6oksGbpwEkT79Mk1dAwYUNQn56HC1Ed82oDrLex7ospFhtJ5?cluster=devnet"
+    },
+    "betYes": {
+      "signature": "2UzDRDGb6duBmWK74zzqUPovDgBPgvAUTozGftU4iU86GXN8Pbyo3oeg378jivxjCh76wEG72VAXPkCid5FHfDfE",
+      "explorer": "https://explorer.solana.com/tx/2UzDRDGb6duBmWK74zzqUPovDgBPgvAUTozGftU4iU86GXN8Pbyo3oeg378jivxjCh76wEG72VAXPkCid5FHfDfE?cluster=devnet"
+    },
+    "proposeRuling": {
+      "signature": "5pJKAGbo3dJ7xzzRQgU8SQCybscHJwEHmiyxsUAUaCxnEiobwYp4ETYmeyTggYPq1wEBUSQ7HmQGD48mGfJBbJh6",
+      "explorer": "https://explorer.solana.com/tx/5pJKAGbo3dJ7xzzRQgU8SQCybscHJwEHmiyxsUAUaCxnEiobwYp4ETYmeyTggYPq1wEBUSQ7HmQGD48mGfJBbJh6?cluster=devnet"
+    },
+    "reRuling": {
+      "signature": "5cfomyU4ZTw1Fmy1C4Gb4BfzUNfaojGoAj7B1Y5UtmFZqPTLAK5hNVDBNwHxpfEC83AtVyh6WfbXShVFWhj7aRBU",
+      "explorer": "https://explorer.solana.com/tx/5cfomyU4ZTw1Fmy1C4Gb4BfzUNfaojGoAj7B1Y5UtmFZqPTLAK5hNVDBNwHxpfEC83AtVyh6WfbXShVFWhj7aRBU?cluster=devnet"
+    },
+    "claimWinnings": {
+      "signature": "3bWmRo7rCTsWHWKXv4rx6nyrakzZT34hsunvJw2PktSkBcPxXRvknGq45UVF5L7aRx2RuoPGd9JWPkETqkohcVW8",
+      "explorer": "https://explorer.solana.com/tx/3bWmRo7rCTsWHWKXv4rx6nyrakzZT34hsunvJw2PktSkBcPxXRvknGq45UVF5L7aRx2RuoPGd9JWPkETqkohcVW8?cluster=devnet"
+    },
+    "claimLpResiduals": {
+      "signature": "5ZT2CukF9EAiLvHWTZa2Y9sxxDnMEvh672fFRfVxbiAWenPxZEci6FPWCZ1pw15KfyrJY6fzyitAZ38b7DSjzspn",
+      "explorer": "https://explorer.solana.com/tx/5ZT2CukF9EAiLvHWTZa2Y9sxxDnMEvh672fFRfVxbiAWenPxZEci6FPWCZ1pw15KfyrJY6fzyitAZ38b7DSjzspn?cluster=devnet"
+    },
+    "claimWinnings2": {
+      "signature": "58sHJ4eVjDgDrYFvf9MtPrzB4w4sThGCpJvUZfA31nS6u5x7qy9LerzcmGd1zu1xVxuJGYyP8jsv7uffkfNCTuyZ",
+      "explorer": "https://explorer.solana.com/tx/58sHJ4eVjDgDrYFvf9MtPrzB4w4sThGCpJvUZfA31nS6u5x7qy9LerzcmGd1zu1xVxuJGYyP8jsv7uffkfNCTuyZ?cluster=devnet"
+    },
+    "creatorFees": {
+      "signature": "sAWCmS3Mq8PPejLCpL2N2VaSeMWmumV6Udt7kAu15jtztF8TKuwrGxFEJ1JoK679tyfboFp8vhvD2LkJzN1xNRk",
+      "explorer": "https://explorer.solana.com/tx/sAWCmS3Mq8PPejLCpL2N2VaSeMWmumV6Udt7kAu15jtztF8TKuwrGxFEJ1JoK679tyfboFp8vhvD2LkJzN1xNRk?cluster=devnet"
+    }
+  },
+  "rulings": [
+    {
+      "label": "first",
+      "status": "settled",
+      "ruling": "TRUE",
+      "sourceHash": "sha256:7659177f4bf382ed5691c10842b1677f468f4b09c7aa5950965657148466c536",
+      "nonce": "5f89ed31cb3798fe",
+      "judges": [
+        {
+          "judgeId": "judge-a",
+          "provider": "Anthropic",
+          "model": "claude-haiku-5-5",
+          "answer": "TRUE",
+          "reason": "The page's 2026 table lists September 17 with an increase of 25 basis points and a new level of 3.75-4.00 percent, which matches the claim.",
+          "signature": "H-2ge_UwYMtImUkcate3IcXuKwAc3aqmkpYAe7J-D5zcV3hTkSTIaPZO6kzKHwqZgEQfGg0mDIp_KsujcRcTBg",
+          "publicKey": "vw1A0VtDRcZmN15PrXuQp1GzwfSd7YxIk0sqnZICsTI"
+        },
+        {
+          "judgeId": "judge-c",
+          "provider": "Google",
+          "model": "gemini-3.5-flash-lite",
+          "answer": "TRUE",
+          "reason": "The page text lists an increase of 25 basis points on September 17, 2026, with a level of 3.75-4.00 percent.",
+          "signature": "zvPzBLUnlqNPA29uV5On3WyRkc8z9kTXECmO9JlN3fjs2FgnOsXE3OPXTjZ4cws_FNaJTdj1kJ_eMFeIDyizAQ",
+          "publicKey": "YIgSJwzDFVCCdsyrLFqofH1IcrLaKjcxA_Y_s7p9OJs"
+        }
+      ]
+    },
+    {
+      "label": "after objection",
+      "status": "settled",
+      "ruling": "TRUE",
+      "sourceHash": "sha256:0c01650b1afe273371b58248fe011a967c4477149f49356e0c711fbe5e9033c5",
+      "nonce": "ebced87653759355",
+      "judges": [
+        {
+          "judgeId": "judge-a",
+          "provider": "Anthropic",
+          "model": "claude-haiku-5-5",
+          "answer": "TRUE",
+          "reason": "The page's 2026 table lists September 17 with an increase of 25 basis points and a resulting target level of 3.75-4.00 percent, matching the claim.",
+          "signature": "GumkG77PtQ7oVhcYceZrhudsdjfl6Uv_L3HCieTkWSuyx0u83lHTfQx37Bt2xcklJgyE_YGo8hhlsALlQVCOCw",
+          "publicKey": "vw1A0VtDRcZmN15PrXuQp1GzwfSd7YxIk0sqnZICsTI"
+        },
+        {
+          "judgeId": "judge-c",
+          "provider": "Google",
+          "model": "gemini-3.5-flash-lite",
+          "answer": "TRUE",
+          "reason": "The page text shows under the 2026 table that on September 17, there was an increase of 25 basis points and a level of 3.75-4.00 percent.",
+          "signature": "RXIcCZPRJwWX54u9eM69qC5sP7ux177UoDisaX7DOGAZ1Xba0AupV1WOIcDZj3IEwTpidrjQf_eNEryVL-hXAA",
+          "publicKey": "YIgSJwzDFVCCdsyrLFqofH1IcrLaKjcxA_Y_s7p9OJs"
+        }
+      ]
+    }
+  ],
+  "marketPda": "94BH9S18DKhibkdK85ysB9JnKvbh59zvAJoF92nJrE6F",
+  "marketAuthority": "D8fg9F9Uev55oC4XVg4SQNtowPGs6bkQ7Fvmu7JAthvH",
+  "phase": "done",
+  "disputer": "6BhPYVJV1rCZVAE6bxApcKaPhSKUTDKcvQ8sKYVwV7uH",
+  "settledFromApp": true,
+  "withdrawAfterResolve": "refused by pm-AMM: MarketAlreadyResolved (withdraw_liquidity.rs:87)",
+  "poolReturnedUsdc": 98.188463,
+  "creatorFeesPaid": 0.08,
+  "final": {
+    "pda": "94BH9S18DKhibkdK85ysB9JnKvbh59zvAJoF92nJrE6F",
+    "name": "putup:3ce9317f31388d3e",
+    "claimId": "3ce9317f31388d3e",
+    "authority": "D8fg9F9Uev55oC4XVg4SQNtowPGs6bkQ7Fvmu7JAthvH",
+    "endTs": 1796503972,
+    "state": "settled",
+    "result": "TRUE"
+  },
+  "objectedFromApp": true
+}

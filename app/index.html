@@ -511,7 +511,7 @@ function market(m) {
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
     <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
-    <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>
+    <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>${feesBlock(m)}<div id="pool"></div>
     <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, the judges (${judgeNames()}) read the source and sign an answer. Put Up's program checks the signatures on chain; anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
     <div class="sides" role="group" aria-label="Pick a side">
@@ -555,7 +555,7 @@ function market(m) {
       apply: LIVE ? refreshLive : () => { S.wallet.usdc -= stake; S.bets.push({ m: m.id, side, stake, payout: S.next === "moved" ? newPay : quote.shares, redeemed: false }); },
       doneText: `You put up ${usd(stake)} on ${w}. It pays ${usd(quote.shares)} if it is ${w.toLowerCase()}.`, links: [{ label: "See my bets", href: "#bets" }, { label: "Share this claim", href: "#share-" + m.id }] });
   };
-  $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect());
+  $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect()); wireFees(m); wirePool(m);
   update();
 }
 
@@ -566,6 +566,22 @@ function ended(m) {
     ${LIVE ? "" : `<p class="note">Asking means putting up a bond, naming what you say happened, and linking the page that shows it. Three judges then read that page.</p>`}</div></div>`;
 }
 
+/** Markets created since v3 collect their creator's half of the swap fee in their own account; anyone can send it to the creator. */
+function feesBlock(m) {
+  if (!(LIVE && m.resolver === "program" && m.creator)) return "";
+  return `<p class="note">Created by <span style="font-family:var(--mono)">${esc(m.creator.slice(0, 4))}…${esc(m.creator.slice(-4))}</span>, who earns 1% of each bet. <button class="linkbtn" id="fees">Send the earned fees to the creator</button></p>`;
+}
+/** "Your pool" for a wallet that put liquidity in: withdraw while open; after the end, collect what pm-AMM allows. */
+function wirePool(m) {
+  if (!(LIVE && S.wallet)) return;
+  LIVE.myPool(m).then((shares) => {
+    if (shares === "0" || !$("#pool")) return;
+    const open = m.status === "open";
+    $("#pool").innerHTML = `<div class="label">Your pool</div><p class="note" style="margin-top:0">${open ? "You put liquidity into this market. You can take it back while betting is open: matched TRUE and FALSE shares turn back into USDC, and anything left stays as a bet." : "Betting has closed, so the pool can no longer be withdrawn. You can collect what the pool earned and, once settled, redeem the winning side."}</p><button class="block ghost" id="wd">${open ? "Withdraw my pool" : "Collect from my pool"}</button>`;
+    $("#wd").onclick = () => runTx({ exec: () => LIVE.withdrawPool(m), title: open ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Done. The USDC is in your wallet." });
+  }).catch(() => {});
+}
+function wireFees(m) { const b = $("#fees"); if (b) b.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.claimFees(m), title: "Send creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"], ["To", m.creator.slice(0, 4) + "…" + m.creator.slice(-4)]], apply: refreshLive, doneText: "Sent. The fees are in the creator's wallet." }) : openConnect()); }
 const judgeNames = () => "Claude Haiku and Gemini";
 const mins = () => { const c = LIVE && LIVE.programInfo().config; return c ? `${Math.round(c.disputeSecs / 60)}-minute` : "short"; };
 function whoRules(m) {
@@ -632,9 +648,10 @@ function settled(m) {
     : m.judges ? `<p class="note">Ruled by ${m.judges.length} judges: ${m.judges.filter((j) => j.v === m.result).length} said ${m.result}. Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>.</p>${judgesBlock(m)}${LIVE ? (m.resolver === "program" ? `<p class="note">Settled by Put Up's program after it checked both judges' signatures on chain. No wallet could have settled it.${m.finalizeTx ? ` <a href="${LIVE.explorer(m.finalizeTx)}" target="_blank" rel="noopener">The settling transaction</a>.` : ""}</p>` : `<p class="note">Resolved on chain by Put Up's team wallet after this ruling. The judges in this older demo are local test keys, not AI models.</p>`) : ""}`
     : `<p class="note">Resolved on chain.</p>`;
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
-    <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${money}</div>
-    <div class="col-b"><div style="margin-top:14px">${how}</div></div></div>`;
-  wireConnectInline();
+    <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${money}<div id="pool"></div></div>
+    <div class="col-b"><div style="margin-top:14px">${how}</div>${feesBlock(m)}</div></div>`;
+  wireConnectInline(); wireFees(m);
+  wirePool(m);
   const r = $("#redeem");
   if (r) r.onclick = () => runTx({ exec: LIVE ? () => LIVE.redeem(m) : null, title: `Redeem ${usd(bet.payout)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You receive", usd(bet.payout)]],
     apply: LIVE ? refreshLive : () => { S.wallet.usdc += bet.payout; bet.redeemed = true; }, doneText: `${usd(bet.payout)} is back in your wallet.`, links: [{ label: "See my bets", href: "#bets" }] });
