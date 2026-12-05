@@ -78,7 +78,7 @@
 <body>
 <div class="wrap">
   <header>
-    <a class="logo" href="#/">Put Up</a>
+    <a class="logo" href="#home">Put Up</a>
     <span class="net" role="status">devnet · test money</span>
   </header>
   <main id="view" tabindex="-1"></main>
@@ -133,9 +133,9 @@ function home() {
       <button class="block" type="submit">Continue</button></form>
     <div class="label">Betting now</div>
     ${Object.values(MARKETS).map((m) => `
-      <a class="slip link" href="#/m/${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}
+      <a class="slip link" href="#market-${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}
         <div class="meta">${stateChip(m)}<span>settles ${esc(m.by)}</span></div></a>`).join("")}`;
-  $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); location.hash = "#/draft" + (v ? "?q=" + encodeURIComponent(v) : ""); };
+  $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); draftInput = v; location.hash = "#check"; };
 }
 
 function checkable(t) {
@@ -149,7 +149,7 @@ function draft(q) {
   const isLink = /^https?:\/\//.test(q || "");
   const text = isLink ? "Tether holds more than $120B in US Treasury bills." : (q || "");
   view.innerHTML = `
-    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <nav class="crumbs"><a href="#home">← back</a></nav>
     <h1>Check the claim</h1>
     <p class="lede">${isLink ? "We pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>
     <label class="label" for="claim">Claim</label>
@@ -162,7 +162,7 @@ function draft(q) {
     <button class="block" id="open">Open it</button>`;
   const check = () => { const msg = checkable($("#claim").value); $("#warn").textContent = msg; $("#open").disabled = !!msg; };
   $("#claim").oninput = check; check();
-  $("#open").onclick = () => { location.hash = "#/m/1"; toast("Mock: opened market 1"); };
+  $("#open").onclick = () => { location.hash = "#market-1"; toast("Mock: opened market 1"); };
 }
 
 function market(m) {
@@ -171,7 +171,7 @@ function market(m) {
   let side = "YES", stake = 5;
   const y = pct(priceYes(m));
   view.innerHTML = `
-    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <nav class="crumbs"><a href="#home">← back</a></nav>
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1>
       <div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
     <div class="sides" role="group" aria-label="Pick a side">
@@ -210,7 +210,7 @@ function market(m) {
 function resolving(m) {
   const got = m.judges.filter((j) => j.v).length;
   view.innerHTML = `
-    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <nav class="crumbs"><a href="#home">← back</a></nav>
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>settled by ruling</span></div></div>
     <div class="frozen"><b>Trading is paused.</b> A challenge is open. Your bets are safe and you can see them below.</div>
     <div class="label">Your position</div><table class="sum"><tr><td>Staked</td><td>$5.00 on TRUE</td></tr><tr><td>Pays if true</td><td>$8.06</td></tr></table>
@@ -226,7 +226,7 @@ function resolving(m) {
 function settled(m) {
   const t = m.result === "TRUE";
   view.innerHTML = `
-    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <nav class="crumbs"><a href="#home">← back</a></nav>
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
     <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>
     <p class="note">Settled from the linked Kalshi market, so no Put Up judges were needed.</p>
@@ -238,13 +238,13 @@ function settled(m) {
 // ---- Router ------------------------------------------------------------------
 let timer;
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 2600); }
+let draftInput = ""; // what was pasted on the home screen; kept in the page, not in the URL
 function route() {
-  const [path, qs] = (location.hash.slice(1) || "/").split("?");
-  const q = qs ? decodeURIComponent(new URLSearchParams(qs).get("q") || "") : "";
-  const m = path.match(/^\/m\/(\d+)$/);
-  if (path === "/draft") draft(q); else if (m && MARKETS[m[1]]) market(MARKETS[m[1]]); else home();
+  const name = location.hash.slice(1) || "home";
+  const m = name.match(/^market-(\d+)$/);
   const mk = m && MARKETS[m[1]];
-  document.title = (path === "/draft" ? "Check the claim" : mk ? mk.claim.slice(0, 60) : "Put money on a claim") + " · Put Up";
+  if (name === "check") draft(draftInput); else if (mk) market(mk); else home();
+  document.title = (name === "check" ? "Check the claim" : mk ? mk.claim.slice(0, 60) : "Put money on a claim") + " · Put Up";
   window.scrollTo(0, 0); view.focus({ preventScroll: true });
 }
 addEventListener("hashchange", route); route();
