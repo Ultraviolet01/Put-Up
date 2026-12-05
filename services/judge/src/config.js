@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export function loadJudges(env = process.env) {
   if (env.JUDGES_CONFIG) return JSON.parse(env.JUDGES_CONFIG);
   return [
-    { id: 'judge-a', provider: 'Anthropic', kind: 'anthropic', model: env.JUDGE_ANTHROPIC_MODEL || 'claude-sonnet-5-5', keyEnv: 'ANTHROPIC_API_KEY' },
+    { id: 'judge-a', provider: 'Anthropic', kind: 'anthropic', model: env.JUDGE_ANTHROPIC_MODEL || 'claude-haiku-5-5', keyEnv: 'ANTHROPIC_API_KEY' },
     { id: 'judge-b', provider: 'OpenAI', kind: 'openai', model: env.JUDGE_OPENAI_MODEL, keyEnv: 'OPENAI_API_KEY' },
     { id: 'judge-c', provider: 'Google', kind: 'gemini', model: env.JUDGE_GEMINI_MODEL, keyEnv: 'GEMINI_API_KEY' },
   ];
