@@ -219,7 +219,7 @@ async function buy(m, side, stakeUsd) {
   const q = quote(m, side, stakeUsd);
   const sig = await client.send.swap(new PublicKey(m.pda), side === 'YES' ? 'usdcToYes' : 'usdcToNo', q.raw, q.minOut);
   const key = 'bets:' + wallet.publicKey.toBase58(), all = store.get(key) || [];
-  all.push({ claimId: m.claimId, side, stake: stakeUsd, sig }); store.set(key, all);
+  all.push({ claimId: m.claimId, side, stake: stakeUsd, shares: q.shares, sig }); store.set(key, all); // shares: for the entry price on the share card
   return { signature: sig, shares: q.shares };
 }
 async function redeem(m) {
@@ -239,8 +239,9 @@ async function positions() {
   const hist = store.get('bets:' + owner.toBase58()) || [], red = store.get('redeemed:' + owner.toBase58()) || {}, out = [];
   markets.forEach((m, i) => {
     for (const [k, side] of [[0, 'YES'], [1, 'NO']]) {
-      const tokens = amt(i * 2 + k), spent = hist.filter((h) => h.claimId === m.claimId && h.side === side).reduce((a, h) => a + h.stake, 0);
-      if (tokens > 0 || red[m.claimId] && spent > 0 && (m.result === 'TRUE') === (side === 'YES')) out.push({ m: m.id, side, stake: spent || null, payout: tokens, redeemed: tokens === 0 && !!red[m.claimId] });
+      const mine = hist.filter((h) => h.claimId === m.claimId && h.side === side), tokens = amt(i * 2 + k), spent = mine.reduce((a, h) => a + h.stake, 0);
+      const bought = mine.every((h) => h.shares > 0) ? mine.reduce((a, h) => a + h.shares, 0) : 0; // average price paid per share, if every bet here recorded its shares
+      if (tokens > 0 || red[m.claimId] && spent > 0 && (m.result === 'TRUE') === (side === 'YES')) out.push({ m: m.id, side, stake: spent || null, entry: bought > 0 && Math.abs(bought - tokens) <= tokens * 0.02 ? spent / bought : null, payout: tokens, // entry only if this browser recorded (nearly) every share held redeemed: tokens === 0 && !!red[m.claimId] });
     }
   });
   return out;
