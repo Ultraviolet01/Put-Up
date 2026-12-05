@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Put Up</title>
+<style>
+  :root {
+    --paper: #f4f0e6; --card: #fbf9f3; --ink: #1b1a17; --mute: #6d675b;
+    --rule: #d9d2c2; --edge: #8f8878; --yes: #1f6b46; --no: #b8381a; --warn: #8a5a00;
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--sans); }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; }
+  .logo { display: inline-flex; align-items: center; min-height: 44px; font: 700 20px var(--serif); letter-spacing: -.01em; text-decoration: none; color: var(--ink); }
+  .net { font: 13px var(--mono); color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 2px 6px; }
+  h1 { font: 700 30px/1.15 var(--serif); margin: 18px 0 8px; letter-spacing: -.02em; }
+  p.lede { color: var(--mute); margin: 0 0 18px; }
+  input[type=text], input[type=date], textarea { width: 100%; font: 16px var(--sans); padding: 14px; border: 1.5px solid var(--ink);
+    border-radius: 8px; background: var(--card); color: var(--ink); }
+  input[type=date] { min-height: 48px; }
+  textarea { font: 19px/1.35 var(--serif); min-height: 112px; resize: vertical; }
+  button, .btn { font: 600 16px var(--sans); min-height: 48px; padding: 0 18px; border-radius: 8px; border: 1.5px solid var(--ink);
+    background: var(--ink); color: var(--paper); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  button.ghost, .btn.ghost { background: transparent; color: var(--ink); }
+  button.block { width: 100%; margin-top: 12px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #2a5bd7; outline-offset: 2px; }
+  .label { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 22px 0 8px; }
+
+  .slip { background: var(--card); border: 1.5px solid var(--ink); border-radius: 10px; padding: 18px 18px 16px; position: relative; margin: 12px 0; }
+  .slip::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; border-bottom: 2px dashed var(--rule); }
+  .slip.link { display: block; color: inherit; text-decoration: none; }
+  .claim { font: 700 21px/1.3 var(--serif); margin: 0 0 10px; letter-spacing: -.01em; }
+  .meta { font: 13px var(--mono); color: var(--mute); display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--edge); border-radius: 999px; padding: 2px 10px; font: 13px var(--mono); color: var(--mute); background: var(--paper); }
+  .chip.route { color: var(--ink); border-color: var(--ink); }
+
+  .bar { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; border: 1.5px solid var(--ink); font: 700 13px var(--mono); }
+  .bar > div { display: flex; align-items: center; padding: 0 10px; color: #fff; white-space: nowrap; }
+  .bar .y { background: var(--yes); } .bar .n { background: var(--no); justify-content: flex-end; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  .side { border: 1.5px solid var(--ink); border-radius: 8px; padding: 10px 12px; background: var(--paper); text-align: left; min-height: 64px;
+    color: var(--ink); display: block; font: inherit; cursor: pointer; }
+  .side b { font: 700 13px var(--mono); display: block; }
+  .side span { font: 700 24px var(--mono); }
+  .side[aria-pressed=true].yes { background: var(--yes); color: #fff; }
+  .side[aria-pressed=true].no { background: var(--no); color: #fff; }
+  
+  .stake { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--ink); border-radius: 8px; padding: 0 12px; background: var(--paper); }
+  .stake span { font: 700 20px var(--mono); } .stake input { border: 0; background: transparent; font: 700 22px var(--mono); padding: 12px 0; width: 100%; }
+  .stake input:focus-visible { outline: 0; }
+  .quick { display: flex; gap: 8px; margin: 8px 0; } .quick button { min-height: 44px; flex: 1; padding: 0; }
+  table.sum { width: 100%; border-collapse: collapse; font: 14px var(--mono); margin-top: 10px; }
+  table.sum td { padding: 6px 0; border-top: 1px dashed var(--rule); } table.sum td:last-child { text-align: right; font-weight: 700; }
+
+  .judge { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 0; border-top: 1px dashed var(--rule); }
+  .judge small { font: 13px var(--mono); color: var(--mute); grid-column: 1 / -1; word-break: break-all; }
+  .verdict { font: 700 13px var(--mono); }
+  .verdict.t { color: var(--yes); } .verdict.f { color: var(--no); } .verdict.w { color: var(--mute); }
+  .frozen { border: 1.5px solid var(--warn); background: #fff6e0; color: #4d3300; border-radius: 8px; padding: 12px 14px; font-size: 15px; }
+  .result { font: 700 40px var(--serif); margin: 6px 0; } .result.t { color: var(--yes); } .result.f { color: var(--no); }
+  .note { font-size: 14px; color: var(--mute); margin-top: 10px; }
+  nav.crumbs { font: 14px var(--mono); margin: 0; } nav.crumbs a { color: var(--mute); display: inline-flex; align-items: center; min-height: 44px; padding-right: 16px; }
+  .linkbtn { min-height: 44px; background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 0 2px; font: inherit; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  h1.claim { font: 700 21px/1.3 var(--serif); letter-spacing: -.01em; margin: 0 0 10px; }
+  main:focus { outline: 0; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--paper);
+    padding: 12px 16px; border-radius: 8px; font: 14px var(--mono); max-width: 90vw; }
+  @media (prefers-reduced-motion: no-preference) { .bar > div { transition: flex-basis .25s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="logo" href="#/">Put Up</a>
+    <span class="net" role="status">devnet · test money</span>
+  </header>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+// ---- Mock data (no backend yet) -------------------------------------------------
+const MARKETS = {
+  1: { id: 1, claim: "Tether holds more than $120B in US Treasury bills.", by: "30 Dec 2026", route: "new", source: "tether.io attestation, Q3 2026",
+       yes: 380, no: 620, status: "open" },
+  2: { id: 2, claim: "The 2026 NEAR Hackathon grand prize will be announced before 12 Dec.", by: "5 Dec 2026", route: "new", source: "nearhackathon.com",
+       yes: 500, no: 500, status: "resolving",
+       judges: [ { name: "Judge A", provider: "Provider 1", v: "TRUE", sig: "ed25519:9f2c…41ab" },
+                 { name: "Judge B", provider: "Provider 2", v: "TRUE", sig: "ed25519:c710…08de" },
+                 { name: "Judge C", provider: "Provider 3", v: null } ], need: 2, srcHash: "sha256:4be1…d903", bond: 5 },
+  3: { id: 3, claim: "Solana processed more than 100 million transactions in a single day in November 2026.", by: "30 Nov 2026", route: "kalshi",
+       source: "Kalshi market KXSOLTX-26NOV", yes: 90, no: 910, status: "settled", result: "TRUE" },
+};
+const POOL_DECIMALS = 100;
+
+// ---- Pricing, same shape as crates/fpmm (floor/ceil in the pool's favour) --------
+function priceYes(m) { return m.no / (m.yes + m.no); }
+function quoteBuy(m, side, amount) {
+  const mine = side === "YES" ? m.yes : m.no, other = side === "YES" ? m.no : m.yes;
+  const newOther = other + amount, newMine = Math.ceil((mine * other) / newOther);
+  return Math.floor((mine + amount - newMine) * 100) / 100;
+}
+
+// ---- Views ------------------------------------------------------------------
+const $ = (s) => document.querySelector(s);
+const view = $("#view");
+const pct = (x) => Math.round(x * 100);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function bar(m) {
+  const y = pct(priceYes(m));
+  return `<div class="bar" role="img" aria-label="TRUE ${y} cents, FALSE ${100 - y} cents">
+    <div class="y" style="flex-basis:${y}%">TRUE ${y}¢</div><div class="n" style="flex-basis:${100 - y}%">FALSE ${100 - y}¢</div></div>`;
+}
+function stateChip(m) {
+  return m.status === "open" ? `<span class="chip">open</span>` : m.status === "resolving" ? `<span class="chip" style="color:var(--warn);border-color:var(--warn)">frozen</span>`
+    : `<span class="chip">settled · ${m.result.toLowerCase()}</span>`;
+}
+
+function home() {
+  view.innerHTML = `
+    <h1>Read something you doubt? Put money on it.</h1>
+    <p class="lede">Paste a link or type a claim. Pick true or false. It settles on a date.</p>
+    <form id="paste"><label class="label" for="src">Link or claim</label>
+      <input id="src" type="text" inputmode="url" placeholder="https://… or type a claim" autocomplete="off">
+      <button class="block" type="submit">Continue</button></form>
+    <div class="label">Betting now</div>
+    ${Object.values(MARKETS).map((m) => `
+      <a class="slip link" href="#/m/${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}
+        <div class="meta">${stateChip(m)}<span>settles ${esc(m.by)}</span></div></a>`).join("")}`;
+  $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); location.hash = "#/draft" + (v ? "?q=" + encodeURIComponent(v) : ""); };
+}
+
+function checkable(t) {
+  t = t.replace(/\s+/g, " ").trim();
+  if (t.length < 12) return "Too short to check. Add the number or date it depends on.";
+  if (/\b(best|worst|should|overrated|underrated|amazing|terrible|beautiful|better than)\b/i.test(t)) return "This reads as an opinion. Try a claim with a date or a number.";
+  if (!/\d/.test(t)) return "Add a number or a date so it can be settled.";
+  return "";
+}
+function draft(q) {
+  const isLink = /^https?:\/\//.test(q || "");
+  const text = isLink ? "Tether holds more than $120B in US Treasury bills." : (q || "");
+  view.innerHTML = `
+    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <h1>Check the claim</h1>
+    <p class="lede">${isLink ? "We pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>
+    <label class="label" for="claim">Claim</label>
+    <textarea id="claim" aria-describedby="warn">${esc(text)}</textarea>
+    <p id="warn" class="note" role="status"></p>
+    <label class="label" for="by">Settles on</label><input id="by" type="date" value="2026-12-30" min="2026-12-06">
+    <div class="label">Where it trades</div>
+    <div class="slip"><span class="chip route">New market</span>
+      <p class="note">No matching Kalshi or Polymarket market found, so this opens on Put Up. If one existed, you would be sent there.</p></div>
+    <button class="block" id="open">Open it</button>`;
+  const check = () => { const msg = checkable($("#claim").value); $("#warn").textContent = msg; $("#open").disabled = !!msg; };
+  $("#claim").oninput = check; check();
+  $("#open").onclick = () => { location.hash = "#/m/1"; toast("Mock: opened market 1"); };
+}
+
+function market(m) {
+  if (m.status === "resolving") return resolving(m);
+  if (m.status === "settled") return settled(m);
+  let side = "YES", stake = 5;
+  const y = pct(priceYes(m));
+  view.innerHTML = `
+    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1>
+      <div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
+    <div class="sides" role="group" aria-label="Pick a side">
+      <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${y}¢</span></button>
+      <button class="side no" data-s="NO"><b>▼ FALSE</b><span>${100 - y}¢</span></button></div>
+    <label class="label" for="amt">Your stake</label>
+    <div class="stake"><span aria-hidden="true">$</span><input id="amt" type="text" inputmode="decimal" value="${stake}" aria-describedby="amt-note"></div>
+    <p id="amt-note" class="note" style="margin:6px 0 0" role="status"></p>
+    <div class="quick">${[1, 5, 10, 25].map((v) => `<button class="ghost" data-v="${v}">$${v}</button>`).join("")}</div>
+    <table class="sum" id="sum"></table>
+    <button class="block" id="bet"></button>
+    <p class="note">Wallet connects when you press the button. <button class="linkbtn" id="burner">Try with a test wallet</button></p>`;
+  // Update the changing parts in place. Never re-render the page while the user is typing or has focus here.
+  const update = () => {
+    view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
+    const word = side === "YES" ? "TRUE" : "FALSE", bet = $("#bet");
+    if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; return; }
+    const fee = Math.round(stake * 0.01 * 100) / 100, shares = quoteBuy(m, side, stake - fee);
+    $("#sum").innerHTML = `<tr><td>You put up</td><td>$${stake.toFixed(2)}</td></tr><tr><td>Fee</td><td>$${fee.toFixed(2)}</td></tr>
+      <tr><td>Average price</td><td>${Math.round((stake / shares) * 100)}¢</td></tr>
+      <tr><td>Pays out if ${word.toLowerCase()}</td><td>$${shares.toFixed(2)}</td></tr><tr><td>Profit if ${word.toLowerCase()}</td><td>$${(shares - stake).toFixed(2)}</td></tr>`;
+    bet.disabled = false; bet.textContent = `Put up $${stake.toFixed(2)} on ${word}`;
+  };
+  view.querySelectorAll(".side").forEach((b) => (b.onclick = () => { side = b.dataset.s; update(); }));
+  view.querySelectorAll(".quick button").forEach((b) => (b.onclick = () => { stake = +b.dataset.v; $("#amt").value = stake; $("#amt-note").textContent = ""; update(); }));
+  $("#amt").oninput = (e) => {
+    const v = parseFloat(e.target.value.replace(",", "."));
+    $("#amt-note").textContent = e.target.value && !(v > 0 && v <= 1000) ? "Enter an amount from $0.01 to $1,000." : "";
+    stake = v > 0 && v <= 1000 ? v : 0; update();
+  };
+  $("#bet").onclick = () => toast("Mock: wallet would open here");
+  $("#burner").onclick = () => toast("Mock: test wallet funded with 25 test USDC");
+  update();
+}
+
+function resolving(m) {
+  const got = m.judges.filter((j) => j.v).length;
+  view.innerHTML = `
+    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>settled by ruling</span></div></div>
+    <div class="frozen"><b>Trading is paused.</b> A challenge is open. Your bets are safe and you can see them below.</div>
+    <div class="label">Your position</div><table class="sum"><tr><td>Staked</td><td>$5.00 on TRUE</td></tr><tr><td>Pays if true</td><td>$8.06</td></tr></table>
+    <div class="label">Judges · ${got} of ${m.judges.length} answered · ${m.need} matching needed</div>
+    ${m.judges.map((j) => `<div class="judge"><span>${esc(j.name)} <span class="chip">${esc(j.provider)}</span></span>
+      <span class="verdict ${j.v === "TRUE" ? "t" : j.v === "FALSE" ? "f" : "w"}">${j.v || "waiting…"}</span>
+      <small>${j.sig ? "signature " + esc(j.sig) + " · checked on chain" : "no answer yet"}</small></div>`).join("")}
+    <div class="label">What they read</div>
+    <p class="note" style="margin-top:0">Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>. Each judge signs this fingerprint with its answer.</p>
+    <p class="note">The challenger put up a $${m.bond} bond. If the ruling goes against them, it is paid to the other side.</p>`;
+}
+
+function settled(m) {
+  const t = m.result === "TRUE";
+  view.innerHTML = `
+    <nav class="crumbs"><a href="#/">← back</a></nav>
+    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
+    <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>
+    <p class="note">Settled from the linked Kalshi market, so no Put Up judges were needed.</p>
+    <table class="sum"><tr><td>Your stake</td><td>$5.00 on TRUE</td></tr><tr><td>Payout</td><td>$5.49</td></tr></table>
+    <button class="block" id="redeem">Redeem $5.49</button>`;
+  $("#redeem").onclick = () => toast("Mock: wallet would open here");
+}
+
+// ---- Router ------------------------------------------------------------------
+let timer;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 2600); }
+function route() {
+  const [path, qs] = (location.hash.slice(1) || "/").split("?");
+  const q = qs ? decodeURIComponent(new URLSearchParams(qs).get("q") || "") : "";
+  const m = path.match(/^\/m\/(\d+)$/);
+  if (path === "/draft") draft(q); else if (m && MARKETS[m[1]]) market(MARKETS[m[1]]); else home();
+  const mk = m && MARKETS[m[1]];
+  document.title = (path === "/draft" ? "Check the claim" : mk ? mk.claim.slice(0, 60) : "Put money on a claim") + " · Put Up";
+  window.scrollTo(0, 0); view.focus({ preventScroll: true });
+}
+addEventListener("hashchange", route); route();
+</script>
+</body>
+</html>

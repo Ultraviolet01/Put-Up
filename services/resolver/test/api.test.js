@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/server.js';
+import { generateJudgeKey, signVerdict } from '../src/verdict.js';
+
+const keys = { a: generateJudgeKey(), b: generateJudgeKey(), c: generateJudgeKey() };
+const registry = [
+  { id: 'a', provider: 'p1', key: keys.a.publicKey },
+  { id: 'b', provider: 'p1', key: keys.b.publicKey },
+  { id: 'c', provider: 'p2', key: keys.c.publicKey },
+];
+const HASH = 'sha256:' + 'c'.repeat(64);
+
+async function boot(clock) {
+  const server = createApp({ registry, now: () => clock.t });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, path, body) => {
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, body: await res.json() };
+  };
+  return { call, close: () => server.close() };
+}
+
+test('claim to settled payout, end to end', async () => {
+  const clock = { t: 1_000 };
+  const { call, close } = await boot(clock);
+  try {
+    const text = 'Tether holds more than $120B in US Treasury bills.';
+    assert.equal((await call('POST', '/claims', { text })).body.existing, false);
+    const made = await call('POST', '/markets', { text, settleBy: new Date(5_000).toISOString() });
+    assert.equal(made.status, 201);
+    assert.equal(made.body.canTrade, true);
+    const id = made.body.id;
+
+    assert.equal((await call('POST', '/markets', { text: text.toUpperCase(), settleBy: new Date(5_000).toISOString() })).status, 200); // same claim, same market
+    assert.equal((await call('POST', `/markets/${id}/challenge`, { challenger: 'w1', bond: 5, sourceHash: HASH, nonce: 'n1' })).body.error, 'too_early');
+
+    clock.t = 6_000;
+    const ch = await call('POST', `/markets/${id}/challenge`, { challenger: 'w1', bond: 5, sourceHash: HASH, nonce: 'n1' });
+    assert.equal(ch.status, 201);
+    assert.equal(ch.body.status, 'frozen');
+    assert.equal(ch.body.canTrade, false);
+
+    const answer = (j, a) => ({ judgeId: j, answer: a, signature: signVerdict(keys[j].privateKey, { marketId: id, sourceHash: HASH, nonce: 'n1', answer: a }) });
+
+    assert.equal((await call('POST', `/markets/${id}/verdicts`, { ...answer('a', 'TRUE'), answer: 'FALSE' })).body.error, 'bad_signature');
+    assert.equal((await call('POST', `/markets/${id}/verdicts`, answer('a', 'TRUE'))).body.status, 'frozen');
+    assert.equal((await call('POST', `/markets/${id}/verdicts`, answer('a', 'TRUE'))).body.error, 'already_answered');
+    assert.equal((await call('POST', `/markets/${id}/verdicts`, answer('b', 'TRUE'))).body.status, 'frozen'); // same provider, not enough
+    const done = await call('POST', `/markets/${id}/verdicts`, answer('c', 'TRUE'));
+    assert.equal(done.body.status, 'settled');
+    assert.equal(done.body.ruling, 'TRUE');
+    assert.equal((await call('POST', `/markets/${id}/verdicts`, answer('c', 'TRUE'))).body.error, 'not_frozen');
+  } finally { close(); }
+});
+
+test('bad input gets a clear error, not a crash', async () => {
+  const { call, close } = await boot({ t: 0 });
+  try {
+    assert.equal((await call('POST', '/claims', { text: 'I like cats' })).status, 422);
+    assert.equal((await call('POST', '/claims', { url: 'https://example.com' })).body.error, 'url_extraction_not_built');
+    assert.equal((await call('POST', '/markets', { text: 'BTC above $81,000 by 9 Dec', settleBy: 'soon' })).body.error, 'bad_settle_by');
+    assert.equal((await call('GET', '/markets/nope')).status, 404);
+    assert.equal((await call('GET', '/health')).body.ok, true);
+  } finally { close(); }
+});
