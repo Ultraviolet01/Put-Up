@@ -83,21 +83,21 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
 
 `create_market`, `buy`, `sell`, `open_challenge`, `submit_verdict`, `settle`, `redeem`.
 
-## Trust model (planned)
+## Trust model
 
-Weaknesses seen in comparable AI-judged markets, and what Put Up does about each:
+Weaknesses seen in comparable AI-judged markets. "Plan" was the design for our own program, which we dropped for pm-AMM. "Now" is what holds on devnet today (5 Dec 2026).
 
-| Problem | Put Up |
-|---|---|
-| Admin can overrule a ruling or withdraw treasury funds | No admin path in `settle`. Program upgrades go through a multisig with a timelock. |
-| Judge keys registered by hand and not checked on chain | Verdict signatures verified on chain with Solana's ed25519 program |
-| All judges from one provider | Threshold needs verdicts from at least two providers |
-| Trading open while a claim is judged | Trading freezes when a challenge opens |
-| A relayer can re-ask a model and keep the answer it likes | Verdict is bound to the source hash and a nonce, one verdict per judge per challenge |
-| Accuracy measured by an AI | Accuracy is measured against outcomes that settled on Kalshi or Polymarket |
+| Problem | Plan (own program, dropped) | Now (pm-AMM + resolver) |
+|---|---|---|
+| Owner still has power | No admin path in `settle`; upgrades via multisig | **Not met.** One settler key is the market creator and can resolve any market it created. The "settled ruling exists" check is off-chain code. Swap fee is 2% (set by pm-AMM), half to the creator. |
+| Attestation not checked on chain | Verify ed25519 verdicts on chain | **Not met.** Verdicts are verified in the resolver service only. |
+| One AI provider | Two providers must agree | **Partly met.** A ruling needs two matching answers from two vendors (Haiku 5.5 + Gemini 3.5 Flash-Lite settled a real one). Put Up still generates and holds every judge key, so it is one operator. OpenAI never run. |
+| Front-running | Trading freezes when a challenge opens | **Partly met, not verified.** The resolver freezes; the chain does not know. Our run judged after the market end time. Not checked: that pm-AMM blocks swaps after the end time. |
+| Cherry-picking | Verdict bound to source hash and nonce, one per judge | **Partly met.** Binding and one-per-judge hold in the resolver (tested). We are the relayer, so nothing stops us from re-running and keeping a preferred answer. Haiku is not deterministic. |
+| Circular accuracy claim | Measure against Kalshi/Polymarket outcomes | **Not met.** No accuracy is measured or claimed. Evidence so far: a handful of real rulings (see README). |
 
-Known limits, stated up front: judge keys are still chosen by whoever runs the registry,
-and a model can be wrong. The design reduces what one party can do. It does not remove trust.
+Known limits, stated up front: judge keys are chosen by whoever runs the registry, one key resolves
+markets on chain, and a model can be wrong. The design reduces what one party can do. It does not remove trust.
 
 ## Build plan to 8 Dec 4pm ET
 
