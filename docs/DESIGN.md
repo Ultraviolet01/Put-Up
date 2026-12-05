@@ -53,7 +53,7 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
   not enough to settle a market.
 - Link-to-claim uses the same model layer. The sentence it proposes goes through the same checks as a
   typed claim, and the user edits it before anything opens.
-- Status: tested with mocked models only. Not yet run against a real model.
+- Status: mocked tests, plus real runs on 5 Dec 2026 with Claude Haiku 5.5 and Gemini 3.5 Flash-Lite (see README, "Verified against real models"). Two matching answers settled a true and a false claim. Both judges said "no answer" when the page lacked the answer. Haiku 5.5 needs no `temperature` and a larger token budget (thinking tokens count). Only one run per case: this shows the path works, not that the judges are reliable.
 
 ## Solana side (pm-AMM, devnet)
 

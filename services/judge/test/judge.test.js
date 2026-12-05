@@ -65,7 +65,12 @@ test('providers build the right request for each vendor', async () => {
   assert.equal(seen[0].url, 'https://api.anthropic.com/v1/messages'); assert.equal(seen[0].init.headers['x-api-key'], 'secret');
   assert.equal(seen[1].url, 'https://api.openai.com/v1/chat/completions'); assert.equal(seen[1].init.headers.authorization, 'Bearer secret');
   assert.match(seen[2].url, /generativelanguage\.googleapis\.com\/v1beta\/models\/m3:generateContent/); assert.equal(seen[2].init.headers['x-goog-api-key'], 'secret');
-  assert.equal(JSON.parse(seen[0].init.body).temperature, 0);
+  assert.ok(!('temperature' in JSON.parse(seen[0].init.body)), 'Haiku 5.5 rejects temperature, so it is not sent by default');
+  assert.equal(KINDS.anthropic.request({ model: 'm', temperature: 0 }, 'k', prompt).body.temperature, 0);
+});
+test('anthropic leaves room for thinking tokens before the answer', () => {
+  assert.ok(KINDS.anthropic.request({ model: 'm' }, 'k', { system: 's', user: 'u' }).body.max_tokens >= 1500);
+  assert.equal(KINDS.anthropic.request({ model: 'm', maxTokens: 900 }, 'k', { system: 's', user: 'u' }).body.max_tokens, 900);
 });
 test('missing key, missing model and http errors are named, and the key is not echoed', async () => {
   const code = (p) => p.then(() => null, (e) => e.code);

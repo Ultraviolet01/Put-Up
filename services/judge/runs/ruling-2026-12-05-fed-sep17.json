@@ -1,0 +1,46 @@
+{
+  "claimId": "3ce9317f31388d3e",
+  "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 25 basis points to 3.75-4.00 percent.",
+  "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+  "sourceHash": "sha256:b17a52c4dc0d44b33fe31586ee51f2991b0a15cd7450b9517ae6d6481b257e93",
+  "nonce": "c9654b196d43c211",
+  "results": [
+    {
+      "judgeId": "judge-a",
+      "provider": "Anthropic",
+      "model": "claude-haiku-5-5",
+      "answer": "TRUE",
+      "reason": "The Fed's FOMC target rate table lists September 17, 2026 with an increase of 25 basis points and a new level of 3.75-4.00%.",
+      "signature": "5fJj0GqICjh5cRsDN-yaoS0ZwKKyjBPEt08cEeLNhO-eXtMtxUSbhXZ2_-8EKAKEtpNImd8T8Bif0Ujarc1oAA"
+    },
+    {
+      "judgeId": "judge-b",
+      "provider": "OpenAI",
+      "answer": null,
+      "reason": "judge judge-b has no model set",
+      "error": "no_model"
+    },
+    {
+      "judgeId": "judge-c",
+      "provider": "Google",
+      "model": "gemini-3.5-flash-lite",
+      "answer": "TRUE",
+      "reason": "The 2026 table in the page text shows that on September 17, there was a 25 basis point increase to a level of 3.75-4.00 percent.",
+      "signature": "zUTXNiE_Js8Z5mw9fVn15KqMwc545kKlAhbA9XO-8dZUNUWvubp9abbUo99BWE02m7cADw-f0btJLGq62W8XBg"
+    }
+  ],
+  "status": "settled",
+  "ruling": "TRUE",
+  "verdicts": [
+    {
+      "judgeId": "judge-a",
+      "answer": "TRUE",
+      "signature": "5fJj0GqICjh5cRsDN-yaoS0ZwKKyjBPEt08cEeLNhO-eXtMtxUSbhXZ2_-8EKAKEtpNImd8T8Bif0Ujarc1oAA"
+    },
+    {
+      "judgeId": "judge-c",
+      "answer": "TRUE",
+      "signature": "zUTXNiE_Js8Z5mw9fVn15KqMwc545kKlAhbA9XO-8dZUNUWvubp9abbUo99BWE02m7cADw-f0btJLGq62W8XBg"
+    }
+  ]
+}

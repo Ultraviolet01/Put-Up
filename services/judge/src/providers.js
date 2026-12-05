@@ -7,12 +7,12 @@
 const coded = (code, message) => Object.assign(new Error(message || code), { code });
 
 export const KINDS = {
-  anthropic: {
+  anthropic: { // no temperature unless cfg.temperature is set: Haiku 5.5 answers 400 "temperature is deprecated for this model"
     base: 'https://api.anthropic.com',
     request: (cfg, key, { system, user }) => ({
       url: `${cfg.baseUrl || KINDS.anthropic.base}/v1/messages`,
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: { model: cfg.model, max_tokens: cfg.maxTokens || 400, temperature: 0, system, messages: [{ role: 'user', content: user }] },
+      body: { model: cfg.model, max_tokens: cfg.maxTokens || 1500 /* Haiku 5.5 thinks first, and thinking tokens count: at 400 it often returned no text */, ...(cfg.temperature === undefined ? {} : { temperature: cfg.temperature }), system, messages: [{ role: 'user', content: user }] },
     }),
     reply: (j) => j?.content?.filter((c) => c.type === 'text').map((c) => c.text).join('') ?? '',
   },

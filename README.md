@@ -23,7 +23,7 @@ Requires Rust (stable).
    ```bash
    cd services/resolver && npm test
    ```
-   See: 13 tests pass, including a claim-to-settled run through the HTTP API with real
+   See: 14 tests pass, including a claim-to-settled run through the HTTP API with real
    ed25519 signatures.
 
 3. Start the resolver:
@@ -54,7 +54,7 @@ Requires Rust (stable).
    cd services/judge && npm test
    ANTHROPIC_API_KEY=... npm run rule -- --claim "<claim with a number or date>" --url https://<source page>
    ```
-   See: 11 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
+   See: 12 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
    "no answer", and a ruling needs two matching answers from two different vendors. A second vendor:
    set `GEMINI_API_KEY` (model defaults to `gemini-3.5-flash-lite`, override with `JUDGE_GEMINI_MODEL`), or `OPENAI_API_KEY` and `JUDGE_OPENAI_MODEL`.
    `npm run serve` starts the resolver with link-to-claim switched on.
@@ -70,7 +70,7 @@ Requires Rust (stable).
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
-| `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built, tested with mocked models. Not yet run against real models |
+| `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built. 12 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed and demo scripts | Built. 11 offline tests, plus a full devnet run (`demo-run.json`) |
 | `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
@@ -78,6 +78,19 @@ Requires Rust (stable).
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |
 | `docs/UX.md` | Screens, rules, edge cases, audit | Written |
 | `docs/HACKATHON.md` | Hackathon rules, links, submission checklist | Written |
+
+## Verified against real models (5 Dec 2026)
+
+Source page: https://www.federalreserve.gov/monetarypolicy/openmarket.htm. Judges: `claude-haiku-5-5` and `gemini-3.5-flash-lite`.
+
+- Ruling, true claim (Fed raised 25 bp to 3.75-4.00 on 17 Sep 2026): both judges TRUE, market `settled TRUE`.
+  Saved in `services/judge/runs/ruling-2026-12-05-fed-sep17.json`.
+- Ruling, false claim (50 bp cut to 3.00-3.25): both judges FALSE, `settled FALSE`.
+- Claim the page cannot decide (Bitcoin close on an unrelated page; a December Fed cut on a page that stops at September): both judges "no answer", market stays `frozen`. Neither guessed.
+- Link-to-claim: Gemini and Haiku each proposed claims that are in the page. Both refused example.com. Gemini refused Wikipedia's Bitcoin page; Haiku proposed a block-reward claim from it.
+- Two adapter bugs found by the real calls and fixed with tests: Haiku 5.5 rejects `temperature` (HTTP 400), and its thinking tokens used up `max_tokens` 400 so it often returned no text (default is now 1500).
+
+Not verified: OpenAI (no model set), a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), and anything on devnet with a real ruling (the authority key had no SOL; the faucet needs a browser).
 
 ## Built during the hackathon
 
