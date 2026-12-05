@@ -218,7 +218,7 @@
     .rows { border: 1.5px solid var(--ink); border-radius: 10px; background: var(--card); overflow: hidden; }
     .rows.mk, .rows.bt { display: block; }
     .rows .head, .rows .slip { display: grid; gap: 0 24px; align-items: center; padding: 14px 20px; }
-    .rows.mk .head, .rows.mk .slip { grid-template-columns: minmax(0, 1fr) 230px 150px 150px; }
+    .rows.mk .head, .rows.mk .slip { grid-template-columns: minmax(0, 1fr) 230px 170px 70px; }
     .rows.bt .head, .rows.bt .slip { grid-template-columns: minmax(0, 1fr) 130px 160px 190px 170px; }
     .rows .head { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); border-bottom: 1.5px solid var(--ink); padding: 10px 20px; }
     .rows .slip { margin: 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
@@ -275,6 +275,25 @@
   .land .proofcard .tag { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--yes-fg); display: block; margin-bottom: 6px; }
   .land .proofcard .go { color: var(--ink); font-weight: 700; }
   .land section { margin-bottom: 44px; }
+
+  /* Home page audit fixes */
+  .land .hero3 h1.big { text-wrap: balance; } .land .hero3 h1.big em { white-space: nowrap; }
+  .land .dot { background: var(--yes-fg); }
+  .land .hints { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 12px; } .land .hints ol.flow { margin: 0; }
+  .land h2.sec { font: 700 22px/1.2 var(--serif); margin: 0 0 10px; letter-spacing: -.01em; } .land .sechead h2.sec { margin: 0; }
+  .mkrow .sub { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font: 13px var(--mono); color: var(--mute); margin: -4px 0 8px; }
+  .mkrow .go { font: 700 14px var(--sans); color: var(--ink); margin-left: auto; transition: transform .2s; } .mkrow:hover .go { transform: translateX(3px); }
+  .mkrow .meta { display: flex; } .mkrow .when { white-space: nowrap; }
+  .land .proofcard .claim { font-size: 18px; } .land ul.facts { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font: 13px var(--mono); color: var(--mute); }
+  .land ul.facts .go { color: var(--ink); font-weight: 700; margin-left: auto; }
+  .land .cards { align-items: stretch; }
+  @media (max-width: 759px) {
+    .land h1.big { font-size: 34px; } .land .hero3 { padding-top: 6px; } .land .lede { font-size: 16px; margin-bottom: 12px; }
+    .land ol.flow { display: none; } .land section { margin-bottom: 34px; }
+    .land form.quick-paste button { flex: 1 1 100%; }
+    .strip { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); padding-right: 24px; }
+  }
+  @media (min-width: 1024px) { .rows.mk .mk-main .claim { margin: 0; } .rows.mk .mkrow .sub { margin: 6px 0 0; } .rows.mk .mkrow .go { text-align: right; } }
 </style>
 </head>
 <body>
@@ -286,7 +305,7 @@
     <div id="wallet-slot"></div>
   </header>
   <main id="view" tabindex="-1"></main>
-  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#funding">Funding</a><a href="#home">Home</a></footer>
+  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#funding">Funding</a><a href="#docs">Docs</a><a href="#home">Home</a></footer>
   <details class="proto"><summary>Prototype controls (not part of the product)</summary>
     <label>Next transaction: <select id="p-next"><option value="ok">succeeds</option><option value="moved">price moves first</option><option value="rejected">rejected in wallet</option><option value="fail">fails on network</option></select></label>
     <label><input type="checkbox" id="p-wrong"> Wallet is on the wrong network</label>
@@ -357,7 +376,7 @@ function stateChip(m) {
     : m.status === "ruling" ? `<span class="chip warn">ruling proposed</span>` : m.status === "objected" ? `<span class="chip warn">objected</span>`
     : m.status === "resolving" ? `<span class="chip warn">frozen</span>` : m.status === "disputed" ? `<span class="chip warn">no ruling yet</span>` : `<span class="chip">settled · ${m.result.toLowerCase()}</span>`;
 }
-const MK_HEAD = `<div class="head" aria-hidden="true"><span>Claim</span><span>Price</span><span>Status</span><span>Settles</span></div>`;
+const MK_HEAD = `<div class="head" aria-hidden="true"><span>Claim</span><span>Price</span><span>Settles</span><span></span></div>`;
 /** Sample price history that ends at the market's current TRUE price. The real chart will read trades from the chain. */
 function historyChart(m) {
   const end = priceYes(m) * 100; let seed = m.id * 7919 + 13, v = 50, pts = [];
@@ -503,7 +522,13 @@ function runTx(o) {
 }
 
 // ---- Screens --------------------------------------------------------------------
-function marketCard(m) { return `<a class="slip link" href="#market-${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}<div class="meta">${stateChip(m)}<span>settles ${esc(m.by)}</span></div></a>`; }
+/** A market row: claim (plus a status tag only when it is not simply open, and trading activity), price bar, settle date, "Bet →". */
+function marketCard(m) {
+  const tag = m.status !== "open" || noLiquidity(m) ? stateChip(m) : "", days = m.endTs ? Math.ceil((m.endTs - Date.now() / 1000) / 86400) : null;
+  const when = esc(m.by.replace(/ \d{4}$/, "")) + (days != null && days > 0 ? ` · in ${days} ${days === 1 ? "day" : "days"}` : "");
+  const act = m.vol > 0 ? `<span>${usd(m.vol)} traded${m.traders ? ` · ${m.traders} ${m.traders === 1 ? "person" : "people"}` : ""}</span>` : "";
+  return `<a class="slip link mkrow" href="#market-${m.id}"><div class="mk-main"><p class="claim">${esc(m.claim)}</p>${tag || act ? `<div class="sub">${tag}${act}</div>` : ""}</div>${bar(m)}<div class="meta"><span class="when">${when}</span><span class="go" aria-hidden="true">${m.status === "open" && !noLiquidity(m) ? "Bet →" : "View →"}</span></div></a>`;
+}
 /** Home: what Put Up is in one line, the paste box (the core action), then the live markets; the explainers sit below the feed. */
 function welcome() { return home(); }
 function home() {
@@ -514,27 +539,27 @@ function home() {
     : S.list === "empty" || !all.length ? `<div class="slip"><p class="claim" style="margin:0 0 6px">Nothing is being bet on yet.</p><p class="note" style="margin:0">Paste the first claim above.</p></div>`
     : `<div class="rows mk">${MK_HEAD}${[...open, ...all.filter((m) => m.status !== "open" && m.status !== "settled")].map(marketCard).join("")}</div>`;
   const proof = settledM[0] ? (() => { const m = settledM[0]; return `<a class="slip link proofcard" href="#market-${m.id}"><span class="tag">Settled by the judges</span><p class="claim">${esc(m.claim)}</p>
-      <div class="meta">${stateChip(m)}<span>${LIVE && m.resolver === "program" ? `ruled by ${judgeNames()}, signatures checked on chain by Put Up's locked program` : "ruled by judges from different companies"}</span><span class="go">See the ruling →</span></div></a>`; })() : "";
+      <ul class="facts"><li>${stateChip(m)}</li>${LIVE && m.resolver === "program" ? `<li>✓ ${judgeNames()} agreed</li><li>✓ Signatures checked on chain</li>` : `<li>✓ Judges from different companies agreed</li>`}<li class="go">See the ruling →</li></ul></a>`; })() : "";
   view.innerHTML = `
-  <section class="hero3"><p class="kicker"><span class="dot" aria-hidden="true"></span>Prediction markets on Solana · devnet, test money</p>
-    <h1 class="big">Read something you doubt? <em>Put money on it.</em></h1>
-    <p class="lede">Paste a link or a post and it becomes a market. On the settle date two AI judges from different companies read the source, and a locked Solana program checks their signatures before anyone is paid.</p>
+  <section class="hero3"><p class="kicker"><span class="dot" aria-hidden="true"></span>Prediction markets on Solana</p>
+    <h1 class="big">Read something you doubt? <em>Put money on&nbsp;it.</em></h1>
+    <p class="lede">Paste a link and it becomes a market. Two AI judges from different companies settle it, and a locked Solana program checks their signatures.</p>
     <form class="quick-paste" id="paste"><label class="sr" for="src">Link or claim</label><input id="src" type="text" inputmode="url" placeholder="Paste a link, a post on X, or a claim" autocomplete="off"><button type="submit">Make it a market</button></form>
-    <ol class="flow" aria-label="How it works"><li><b>1</b> Paste</li><li><b>2</b> Bet TRUE or FALSE from $1</li><li><b>3</b> Two AI judges settle it, checked on chain</li><li><a href="#how">How it settles</a></li></ol>
-    ${S.wallet ? "" : `<p class="fine" style="margin:10px 0 0">No wallet? <button class="linkbtn" id="try-test">Try it with a test wallet</button> (nothing to install, test money only).</p>`}
+    <div class="hints"><ol class="flow" aria-label="How it works"><li><b>1</b> Paste</li><li><b>2</b> Bet TRUE or FALSE from $1</li><li><b>3</b> Two AI judges settle it, checked on chain</li></ol>
+      <span class="fine"><a href="#how">How it settles</a>${S.wallet ? "" : ` · No wallet? <button class="linkbtn" id="try-test">Try a test wallet</button>`}</span></div>
   </section>
-  <section aria-labelledby="h-live"><div class="sechead"><h2 id="h-live">Betting now</h2><span class="fine">${open.length} open · prices are the crowd's odds</span></div>${list}</section>
-  ${proof ? `<section aria-labelledby="h-proof"><h2 id="h-proof" class="kicker">Proof it settles</h2>${proof}</section>` : ""}
-  <section aria-labelledby="lp-trust"><h2 class="kicker" id="lp-trust">Why you can trust the result</h2><div class="cards">
+  <section aria-labelledby="h-live"><div class="sechead"><h2 class="sec" id="h-live">Betting now</h2><span class="fine">${open.length} open · prices are the crowd's odds</span></div>${list}</section>
+  ${proof ? `<section aria-labelledby="h-proof"><h2 id="h-proof" class="sec">Proof it settles</h2>${proof}</section>` : ""}
+  <section aria-labelledby="lp-trust"><h2 class="sec" id="lp-trust">Why you can trust the result</h2><div class="cards">
     <div class="card"><span class="tag">No single judge</span><h3>Two models, two companies</h3><p>A ruling needs matching answers from judges made by different vendors. One wrong model cannot settle a market.</p></div>
     <div class="card"><span class="tag">Checked on chain</span><h3>A program nobody can change</h3><p>Put Up's Solana program verifies each judge's signature itself and is locked: no upgrade key exists.</p></div>
     <div class="card"><span class="tag">Open to challenge</span><h3>Object with a bond</h3><p>Disagree with a ruling? Post a bond during the window. Every judge must then sign again before the market settles.</p></div>
   </div></section>
-  <section aria-labelledby="lp-earn"><h2 class="kicker" id="lp-earn">Earn from markets, not just bets</h2><div class="cards two">
+  <section aria-labelledby="lp-earn"><h2 class="sec" id="lp-earn">Earn from markets, not just bets</h2><div class="cards two">
     <div class="card"><span class="tag">Creators</span><h3>Open a market, earn 1% of every bet</h3><p>Whoever opens a market gets the creator half of the trading fee. Collect it any time from My bets.</p></div>
     <div class="card"><span class="tag">Funders</span><h3>Fund a pool, earn 1% of every bet</h3><p>Pool funders share 1% of every bet made in the app, in USDC, live on the <a href="#funding">Funding</a> tab and claimable whenever you like. The money in a pool is at risk.</p></div>
   </div></section>
-  <p class="fine">Runs on Solana devnet with test USDC. Built for the Solana Perps and Prediction Markets hackathon. Code: <a href="https://github.com/Ultraviolet01/Put-Up" target="_blank" rel="noopener">github.com/Ultraviolet01/Put-Up</a> · <a href="#docs">Docs</a></p>`;
+  <p class="fine">Built for the Solana Perps and Prediction Markets hackathon. Code: <a href="https://github.com/Ultraviolet01/Put-Up" target="_blank" rel="noopener">github.com/Ultraviolet01/Put-Up</a></p>`;
   $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); if (!v) { $("#src").focus(); return; } draftInput = v; location.hash = "#check"; };
   const t = $("#try-test"); if (t) t.onclick = () => openConnect();
   const r = $("#retry"); if (r) r.onclick = () => { if (LIVE) { S.list = "loading"; home(); refreshLive().then(() => { S.list = "ok"; route(); }).catch(() => { S.list = "error"; route(); }); return; } S.list = "ok"; $("#p-list").value = "ok"; home(); };
