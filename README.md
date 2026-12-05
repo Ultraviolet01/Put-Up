@@ -33,7 +33,7 @@ Requires Rust (stable).
    ```
    See: `{"ok":true}`. Judges are read from the `JUDGE_REGISTRY` environment variable.
 
-4. Open the UI prototype: open `app/index.html` in a browser, ideally at phone width.
+4. Open the UI prototype: open `app/index.html` in a browser. It has a phone layout (under 760px), a two-column layout (760px and up) and tables (1024px and up); resize the window to see each.
    See: every screen in `docs/UX.md` with mock data. Open "Prototype controls" at the bottom to
    trigger failed transactions, a price move, the wrong network, and empty or failed lists.
 

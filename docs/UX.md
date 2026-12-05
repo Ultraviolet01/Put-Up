@@ -6,8 +6,9 @@ It talks to no backend yet.
 ## Who it is for
 
 Someone who just read a claim online and thinks it's wrong (or right), and wants to back
-that with a small amount of money. Phone first. They have a wallet app but have never
-used a prediction market.
+that with a small amount of money. They have a wallet app but have never used a prediction
+market. They are on a phone when they first see the claim and often on a laptop when they
+come back to check a ruling, so both are designed, not one adapted from the other.
 
 ## One rule
 
@@ -116,17 +117,47 @@ panel at the bottom of the page trigger the states that depend on something goin
 
 ## Layout and theme
 
-- Phone: one column. Desktop (900px and wider): home and market pages use two columns, with the
-  bet slip beside the claim and sticking in view. Text pages stay a single readable column.
+Three layouts, one markup. Breakpoints are 760px and 1024px.
+
+| Width | Layout |
+|---|---|
+| Under 760px (phone) | One column. Logo and wallet on the first row, nav on the second. |
+| 760px and up (small laptop, side pane) | Nav sits inline in the header with the current page underlined. Every screen except Not found and "Already open" is two columns: the claim on the left, the thing to do (bet slip, judge list, form) on the right. Bet slip and claim form stay in view while scrolling. Home gets a hero beside a "How a bet works" panel. |
+| 1024px and up (desktop) | Market lists on Home and My bets become tables (Claim, Price, Status, Settles; Claim, Status, Your bet, Pays, action). The market page adds a 30-day price chart and an "About this market" table. How it works gets a contents list on the left. |
+
+- The chart uses sample data in the prototype and says so on the page.
+- Hover and press states exist for buttons, rows, cards, nav and the side pickers.
 - Light and dark follow the system setting. In dark mode every text pair is at least 5.8:1 and
   borders at least 3.1:1.
 
 ## Audit of the full set (5 Dec 2026)
 
-Scripted checks at 320, 390 and 1280px, in light and dark: every route has one `h1`, nothing
-scrolls sideways, every tap target is at least 44px. 39 scripted flow checks pass, covering
-connect, bet, price moved, rejected, failed, wrong network, low balance, redeem, challenge,
-re-challenge, share, each pasted-link case and each list state.
+Scripted checks at 320, 390, 760, 1024 and 1440px, in light and dark: every route has one `h1`,
+nothing scrolls sideways, every tap target is at least 44px. 39 scripted flow checks pass,
+covering connect, bet, price moved, rejected, failed, wrong network, low balance, redeem,
+challenge, re-challenge, share, each pasted-link case and each list state.
+
+## Desktop audit (5 Dec 2026)
+
+The first full set was checked for structure, tap targets and contrast, and at desktop width only
+for Home and Market. Looking at every screen at 1440px showed the rest were phone columns in an
+empty window.
+
+| Problem found | Fix |
+|---|---|
+| 16 of 18 routes were a 560px column centred in a wide window | Every route except two has a two-column layout from 760px |
+| Two-column layout started at 900px, so a 760px side pane got the phone layout | Starts at 760px |
+| Header kept the phone arrangement: nav under the logo, badge far right | Nav inline in the header, current page underlined and marked `aria-current` |
+| Home list was cards stacked two across, with nothing to scan | Table at 1024px: claim, price bar, status, date |
+| My bets was a list of cards | Summary figures, then a table per group with Redeem in its own column |
+| Market page was a bar and a bet box | Adds a price chart and an About table |
+| How it works was a long column with no way to jump | Contents list on the left, sections focus when chosen |
+| No hover or press feedback anywhere | Added for buttons, rows, cards, nav, pickers |
+| Table values broke mid-word at 760px | Wrap at word boundaries; labels do not wrap |
+
+Checked by script at 760, 800, 1024 and 1440px: two columns on ten routes, table layouts at
+1024px and up, nav inline with the current page marked, contents list scrolls and moves focus,
+no sideways scroll, no table cell overflow, and a hover state on market rows.
 
 ## Still not designed
 
