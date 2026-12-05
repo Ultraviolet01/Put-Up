@@ -1,0 +1,15 @@
+{
+  "name": "putup-chain",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Put Up's link to the pm-AMM program on Solana devnet",
+  "license": "MIT",
+  "scripts": { "test": "node --test \"test/*.test.cjs\"", "check": "node scripts/check.cjs" },
+  "dependencies": {
+    "@pm-amm/sdk": "0.2.0",
+    "@solana/web3.js": "^1.98.4",
+    "@anchor-lang/core": "^1.0.1",
+    "@solana/spl-token": "^0.4.14",
+    "bs58": "^5.0.0"
+  }
+}

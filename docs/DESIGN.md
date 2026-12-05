@@ -38,11 +38,26 @@ falling, and the price of a side is the other side's share of the pool.
 
 Why not an order book: long-tail claims have no counterparties. A pool always quotes.
 
-Stretch goal: swap in the pm-AMM for the PREDICT bounty. The market maker is isolated in
-its own crate so this is a contained change. The bounty weighs on-chain traction most, so
-it only pays off if real users trade.
+Decision (5 Dec 2026): the on-chain market is the pm-AMM program (devnet), used through
+`@pm-amm/sdk`. We do not ship our own program. `crates/fpmm` stays as a tested reference of the
+pricing idea and is not on the path of a bet. See "Solana side" below.
 
-## Accounts (planned)
+## Solana side (pm-AMM, devnet)
+
+- Program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, devnet mock USDC
+  `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`. The same program ID runs on mainnet with real
+  USDC, so `services/chain` refuses any RPC that is not a devnet URL.
+- On-chain market names are 1 to 64 bytes. Ours is `putup:<claim id>`, the 16-hex hash of the
+  normalized claim. The claim text, sources and verdicts stay in the resolver.
+- Swaps carry a 2% fee, half to the pm-AMM DAO and half to the market creator.
+- **Trust change.** pm-AMM lets only the market creator resolve a market. So Put Up's settler key is
+  the creator, and one key can resolve. What limits it: `settleOnChain` signs only when the resolver
+  holds a settled ruling for that exact claim and the chain says the market ended and is unresolved
+  (tested). The judge signatures and source fingerprint are public, so a wrong resolution is
+  provable. The chain does not enforce it. This is weaker than the original plan of verifying judge
+  signatures inside our own program, and is a stated limit of the pm-AMM.
+
+## Accounts (planned, own program: dropped)
 
 | Account | Holds |
 |---|---|
@@ -76,8 +91,8 @@ and a model can be wrong. The design reduces what one party can do. It does not 
 | Day | Goal | Done when |
 |---|---|---|
 | 5 Dec | Scaffold and pricing math | `cargo test` passes (done) |
-| 6 Dec | Program: `create_market`, `buy`, `sell`, `redeem` on devnet | A bet and a redeem appear in an explorer |
-| 7 Dec | Challenge, verdicts, `settle`. Link-to-bet page. | One claim goes from link to settled payout |
+| 6 Dec | pm-AMM on devnet: create market, deposit, bet, resolve, redeem through `services/chain` | A bet and a redeem appear in an explorer |
+| 7 Dec | Wire the app to the chain and resolver. Link-to-bet page. | One claim goes from link to settled payout |
 | 8 Dec | Demo video, README check, submit | Submitted before 4pm ET |
 
 ## Credits

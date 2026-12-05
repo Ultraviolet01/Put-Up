@@ -5,7 +5,7 @@ the market settles when the claim does. Built for the Solana Perps and Predictio
 hackathon (submissions close 8 Dec 2026).
 
 **Status: early.** Built and tested: the pricing math, the resolver service, and a clickable UI
-prototype with mock data. Not built: the Solana program, a real front end, any deployment.
+prototype with mock data. Not built: a market created on devnet, a real front end, any deployment.
 See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 
 ## Try it
@@ -37,7 +37,13 @@ Requires Rust (stable).
    See: every screen in `docs/UX.md` with mock data. Open "Prototype controls" at the bottom to
    trigger failed transactions, a price move, the wrong network, and empty or failed lists.
 
-5. Run the linter:
+5. Run the chain tests, then read devnet (no key needed):
+   ```bash
+   cd services/chain && npm install && npm test && npm run check
+   ```
+   See: 11 tests pass, then a count of pm-AMM markets on Solana devnet.
+
+6. Run the linter:
    ```bash
    cargo clippy --all-targets
    ```
@@ -48,7 +54,8 @@ Requires Rust (stable).
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
-| `programs/putup` | Solana program: markets, bets, challenges, settlement | Not started |
+| `services/chain` | Link to the pm-AMM program on devnet: market names, settle guard, devnet-only RPC | Read path and guard built, tested. Writes need devnet SOL |
+| `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
 | `app` | Clickable UI prototype of every screen, mock data, no backend calls | Prototype |
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |
