@@ -27,10 +27,10 @@ export const KINDS = {
   },
   gemini: {
     base: 'https://generativelanguage.googleapis.com/v1beta',
-    request: (cfg, key, { system, user }) => ({
+    request: (cfg, key, { system, user, json }) => ({
       url: `${cfg.baseUrl || KINDS.gemini.base}/models/${encodeURIComponent(cfg.model)}:generateContent`,
       headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-      body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0, maxOutputTokens: cfg.maxTokens || 1024 /* thinking tokens count against this */, responseMimeType: 'application/json' } },
+      body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0, maxOutputTokens: cfg.maxTokens || 1024 /* thinking tokens count against this */, ...(json ? { responseMimeType: 'application/json' } : {}) } }, // JSON mode only where we ask for JSON (link-to-claim)
     }),
     reply: (j) => j?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '',
   },

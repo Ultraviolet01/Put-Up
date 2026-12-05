@@ -99,6 +99,7 @@ Checks anyone can run (no keys):
   See: five `ok` lines (two signatures, the two-provider policy, the market name, the chain result) and `all checks passed`.
 - Accuracy against code-computed truth: `cd services/judge && node src/eval.js --rows 12` (needs both API keys).
   See: 48 claims. In the 5 Dec run Haiku alone was wrong 2 times, Gemini alone 1 time (8 more answers lost to rate limits), and the two-vendor ruling was right 37 times and wrong 0 times (`services/judge/runs/eval-fed-table-2026-12-05.json`).
+- Judge format: since the run above the verdict is a first line `VERDICT: TRUE|FALSE|UNDETERMINED` (no JSON mode). Same 48 claims, same models: two-vendor rulings 47 right, 0 wrong, 1 none; on 16 pages with injected orders, 15 right, 0 wrong, 1 none. One run each.
 - Trading stops at the end time: `services/chain/post-end-swap.json` holds a devnet swap that pm-AMM refused with `MarketExpired`.
 
 Not verified: a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. The market is resolved by one key (pm-AMM rule); the ruling is public but the chain does not check it.

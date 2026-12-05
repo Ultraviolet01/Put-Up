@@ -7,12 +7,13 @@ const firstJson = (s) => {
   return null;
 };
 
+/** The verdict is the first non-empty line and must be exactly one of the three forms. Anything else is no answer. */
 export function parseVerdict(reply) {
-  const j = firstJson(String(reply));
-  const a = typeof j?.answer === 'string' ? j.answer.trim().toUpperCase() : '';
-  if (!['TRUE', 'FALSE', 'UNDETERMINED'].includes(a)) return { ok: false, reason: 'unreadable reply' };
-  const reason = typeof j.reason === 'string' ? j.reason.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
-  return { ok: true, answer: a === 'UNDETERMINED' ? null : a, reason };
+  const lines = String(reply).split('\n').map((l) => l.trim()).filter(Boolean);
+  const m = /^VERDICT: (TRUE|FALSE|UNDETERMINED)$/.exec(lines[0] || '');
+  if (!m) return { ok: false, reason: 'unreadable reply' };
+  const reason = (lines[1] || '').replace(/\s+/g, ' ').slice(0, 300);
+  return { ok: true, answer: m[1] === 'UNDETERMINED' ? null : m[1], reason };
 }
 
 export function parseClaim(reply) {
