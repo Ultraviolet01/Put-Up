@@ -1,0 +1,42 @@
+{
+  "d6da43cbcd362afc": {
+    "text": "Tether holds more than $120B in US Treasury bills.",
+    "source": "tether.io attestation, Q4 2026",
+    "marketPda": "HQfvevC8mYPJdcgxhuUVbZLwTe78HAXXUgXUVW65dMHn",
+    "createTx": "5cAFKeu4fLoXApxaap9KVfQDxSGnKC9NrsBWEXXZ83uNW6JKSW9jk6GuxchQqj9UCjmRsxkzqidhBFkiNmrcjq75"
+  },
+  "8914b5c3e2b7e2ad": {
+    "text": "Solana processed more than 100 million transactions in a single day in December 2026.",
+    "source": "Solana Explorer daily stats",
+    "marketPda": "WBnJiUb38jodMp8ZnPqQVszqK7MvpDohVuZmmoeuskq",
+    "createTx": "Bgb5tgpsraeCRSUZuGpxhNAnnWaaLM2ymSxqKA6UWqgxaEt2xV6Jkhq7mDCWLRVMbSiHakAjzcDyJPCuDCvVcaG"
+  },
+  "ecf80975f1808918": {
+    "text": "Bitcoin closed above $90,000 on 31 Dec 2026.",
+    "source": "CoinGecko daily close",
+    "marketPda": "A4UkmMKi1f6tSKZvuwRqXN9TYaMVjaiB5ZtQWk1Uk8h2",
+    "createTx": "4NLqViZWGhdcQHWNWnCnnsgN3hjvs9jAuVHzWUp3vQPWThxwHmiPjpeNVdEwBZsL3XknrFPB64fzGJzuJ8NYLm7p"
+  },
+  "b827279e4d26f00c": {
+    "text": "The Put Up devnet test market ran 5 minutes with 1 bet on 5 Dec 2026.",
+    "source": "Put Up test judges (local keys)",
+    "marketPda": "Gjdx9AfFdfCXRoo6H3qLm3B7HAVZHYJSqBhSKoSCgMEs",
+    "createTx": "2nTFXvv9gmBxzuBEAcXbsaNVBqkQwZvucypPcos3HbKYiC7zPsS5ASo87QQDayacvoFP7ZNvArZJXJRaKCtp3bZV",
+    "srcHash": "sha256:cf37cd0…",
+    "judges": [
+      {
+        "name": "Judge A",
+        "provider": "Provider 1",
+        "v": "TRUE",
+        "sig": "ed25519:Zx-x…zLAA"
+      },
+      {
+        "name": "Judge B",
+        "provider": "Provider 2",
+        "v": "TRUE",
+        "sig": "ed25519:jwyq…-CBA"
+      }
+    ],
+    "need": 2
+  }
+}

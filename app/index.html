@@ -257,6 +257,7 @@ function bar(m) {
 }
 function stateChip(m) {
   return m.status === "open" ? `<span class="chip">open</span>` : m.status === "ended" ? `<span class="chip warn">betting closed</span>`
+    : m.status === "ruling" ? `<span class="chip warn">ruling proposed</span>` : m.status === "objected" ? `<span class="chip warn">objected</span>`
     : m.status === "resolving" ? `<span class="chip warn">frozen</span>` : m.status === "disputed" ? `<span class="chip warn">no ruling yet</span>` : `<span class="chip">settled · ${m.result.toLowerCase()}</span>`;
 }
 const MK_HEAD = `<div class="head" aria-hidden="true"><span>Claim</span><span>Price</span><span>Status</span><span>Settles</span></div>`;
@@ -451,11 +452,12 @@ function draft(q) {
   const check = () => { const msg = checkable($("#claim").value); $("#warn").textContent = msg; $("#open").disabled = !!msg; };
   $("#claim").oninput = check; check();
   const rl = $("#retry-link"); if (rl) rl.onclick = () => { S.draft = "ok"; $("#p-draft").value = "ok"; draft(q); };
-  if (LIVE) $("#open").insertAdjacentHTML("beforebegin", `<p class="note">Opening new markets from the app is not live yet. The markets on the home page were created on devnet by the Put Up team wallet.</p>`);
+  if (LIVE) $("#open").insertAdjacentHTML("beforebegin", `<p class="note">Opening new markets from the app is not live yet. The markets on the home page were opened on devnet by Put Up's program, which is also the only thing that can settle them.</p>`);
   $("#open").onclick = () => { if (LIVE) return toast("Opening new markets from the app is not live yet."); if (mode === "routed") return toast("Mock: this opens the Kalshi market in a new tab."); location.hash = "#market-1"; toast("Mock: opened market 1"); };
 }
 
 function market(m) {
+  if (m.status === "ruling" || m.status === "objected") return ruling(m);
   if (m.status === "resolving") return resolving(m);
   if (m.status === "disputed") return disputed(m);
   if (m.status === "settled") return settled(m);
@@ -467,9 +469,9 @@ function market(m) {
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
-    <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>3 AI judges, 2 matching from different providers</td></tr></table>
+    <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
     <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>
-    <p class="note">When the date passes, anyone can ask for a ruling. Three judges read the source and answer. <a href="#how">How it works</a></p></div>
+    <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, the judges (${judgeNames()}) read the source and sign an answer. Put Up's program checks the signatures on chain; anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
     <div class="sides" role="group" aria-label="Pick a side">
       <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${y}¢</span></button><button class="side no" data-s="NO"><b>▼ FALSE</b><span>${100 - y}¢</span></button></div>
@@ -519,10 +521,39 @@ function market(m) {
 function ended(m) {
   onWallet = route; view.className = "wide";
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>was due ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div></div>
-    <div class="col-b"><div class="frozen" style="margin-top:12px"><b>Betting is closed.</b> The settle date has passed and nobody has asked for a ruling yet. Anyone can.${LIVE ? "" : `<br><a class="btn" href="#challenge-${m.id}" style="margin-top:8px">Ask for a ruling</a>`}</div>${LIVE ? `<p class="note">Asking for a ruling is not live in this devnet build yet.</p>` : ""}
-    <p class="note">Asking means putting up a bond, naming what you say happened, and linking the page that shows it. Three judges then read that page.</p></div></div>`;
+    <div class="col-b"><div class="frozen" style="margin-top:12px"><b>Betting is closed.</b> The settle date has passed and nobody has asked for a ruling yet. Anyone can.${LIVE ? "" : `<br><a class="btn" href="#challenge-${m.id}" style="margin-top:8px">Ask for a ruling</a>`}</div>${LIVE ? (m.resolver === "program" ? `<p class="note">Next: the judges (${judgeNames()}) read the source. Anyone can then send their signed answers to Put Up's program, which checks the signatures on chain and opens a ${mins()} window to object.</p>` : `<p class="note">This older market was made by the team wallet, which settles it.</p>`) : ""}
+    ${LIVE ? "" : `<p class="note">Asking means putting up a bond, naming what you say happened, and linking the page that shows it. Three judges then read that page.</p>`}</div></div>`;
 }
 
+const judgeNames = () => "Claude Haiku and Gemini";
+const mins = () => { const c = LIVE && LIVE.programInfo().config; return c ? `${Math.round(c.disputeSecs / 60)}-minute` : "short"; };
+function whoRules(m) {
+  if (LIVE && m.resolver === "program") return `Put Up's program: 2 AI judges from different companies (${judgeNames()}) must sign the same answer, checked on chain`;
+  if (LIVE) return "Put Up's team wallet (older market)";
+  return "3 AI judges, 2 matching from different providers";
+}
+/** A program market with a ruling on chain: proposed (window open or passed), objected, or re-ruled. */
+function ruling(m) {
+  onWallet = route; view.className = "wide";
+  const p = m.prog, cfg = LIVE.programInfo().config || {}, left = p.windowEnd - Math.floor(Date.now() / 1000), rerule = p.state === "reruled";
+  const canFinish = rerule || (p.state === "proposed" && left <= 0), t = p.answer === "TRUE";
+  let what;
+  if (m.status === "objected") what = `<div class="frozen" role="status"><b>Someone objected</b> and posted a ${cfg.bondSol} SOL bond. The ruling of ${p.answer} now needs every judge to sign again on a new reading of the source. If the answer changes, the objector gets the bond back; if not, it goes to whoever sent the first ruling.</div>`;
+  else if (rerule) what = `<div class="frozen" role="status"><b>Re-ruled after an objection: ${p.answer}.</b> Every judge signed it. Anyone can settle the market now.</div>`;
+  else if (left > 0) what = `<div class="frozen" role="status"><b>The judges ruled ${p.answer}.</b> The program checked both signatures on chain. Anyone can object in the next <span id="left">${Math.ceil(left / 60)} min</span> by posting a ${cfg.bondSol} SOL bond. After that, anyone can settle the market.</div>`;
+  else what = `<div class="frozen" role="status"><b>The judges ruled ${p.answer}</b> and nobody objected in time. Anyone can settle the market now.</div>`;
+  view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>was due ${esc(m.by)}</span></div></div>
+    <div class="label">Proposed result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${what}${positionBlock(m)}</div>
+    <div class="col-b"><div style="margin-top:14px">
+      ${canFinish ? `<button class="block" id="fin">Settle the market</button>` : ""}
+      ${m.status !== "objected" && !rerule && left > 0 ? `<button class="block ghost" id="obj">Object with a ${cfg.bondSol} SOL bond</button>` : ""}
+      <p class="note">Bets are closed: pm-AMM stops trading at the end time. <a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">The market on chain</a>.</p></div></div></div>`;
+  wireConnectInline();
+  const o = $("#obj"); if (o) o.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.dispute(m), title: `Object to ${p.answer}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["Bond", `${cfg.bondSol} SOL`], ["Back to you if", "the judges change the answer"]],
+    apply: refreshLive, doneText: "Objection recorded. Every judge must now sign again." }) : openConnect());
+  const f = $("#fin"); if (f) f.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.finalize(m), title: "Settle the market", rows: [["Market", m.claim.slice(0, 32) + "…"], ["Result", p.answer]],
+    apply: refreshLive, doneText: `Settled ${p.answer}. Winners can redeem now.`, links: [{ label: "See my bets", href: "#bets" }] }) : openConnect());
+}
 function positionBlock(m) {
   const bet = myBet(m);
   return `<div class="label">Your position</div>` + (S.wallet ? (bet ? `<table class="sum"><tr><td>Staked</td><td>${stk(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Pays if ${word(bet.side).toLowerCase()}</td><td>${usd(bet.payout)}</td></tr></table>`
@@ -557,7 +588,7 @@ function settled(m) {
   else money = `<table class="sum"><tr><td>Your stake</td><td>${stk(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Payout</td><td>${won ? usd(bet.payout) : "$0.00"}</td></tr></table>
       ${won ? (bet.redeemed ? `<button class="block" disabled>Redeemed</button>` : `<button class="block" id="redeem">Redeem ${usd(bet.payout)}</button>`) : `<p class="note">The other side was right. There is nothing to redeem.</p>`}`;
   const how = m.via === "kalshi" ? `<p class="note">Settled from the linked Kalshi market, so no Put Up judges were needed.</p>`
-    : m.judges ? `<p class="note">Ruled by ${m.judges.length} judges: ${m.judges.filter((j) => j.v === m.result).length} said ${m.result}. Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>.</p>${judgesBlock(m)}${LIVE ? `<p class="note">Resolved on chain by Put Up's settler key after this ruling. The judges in this demo are local test keys, not AI models.</p>` : ""}`
+    : m.judges ? `<p class="note">Ruled by ${m.judges.length} judges: ${m.judges.filter((j) => j.v === m.result).length} said ${m.result}. Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>.</p>${judgesBlock(m)}${LIVE ? (m.resolver === "program" ? `<p class="note">Settled by Put Up's program after it checked both judges' signatures on chain. No wallet could have settled it.${m.finalizeTx ? ` <a href="${LIVE.explorer(m.finalizeTx)}" target="_blank" rel="noopener">The settling transaction</a>.` : ""}</p>` : `<p class="note">Resolved on chain by Put Up's team wallet after this ruling. The judges in this older demo are local test keys, not AI models.</p>`) : ""}`
     : `<p class="note">Resolved on chain.</p>`;
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
     <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${money}</div>
@@ -572,15 +603,16 @@ function judge(m, i) {
   onWallet = route; view.className = "wide";
   const j = m && m.judges && m.judges[i];
   if (!j || !j.v) return notFound("That judge has not answered yet.");
-  const msg = `putup:v1|${m.claimId || m.id}|${m.srcHash}|n1|${j.v}`;
+  const real = !!(LIVE && m.nonce && m.srcHashFull), onChain = real && m.resolver === "program";
+  const msg = real ? `putup:v1|${m.claimId}|${m.srcHashFull}|${m.nonce}|${j.v}` : `putup:v1|${m.claimId || m.id}|${m.srcHash}|n1|${j.v}`;
   view.innerHTML = `<div class="cols"><div class="col-a">${backTo("#market-" + m.id, "market")}<h1>${esc(j.name)}</h1>
     <p class="lede"><span class="chip">${esc(j.provider)}</span> answered <b style="color:var(--${j.v === "TRUE" ? "yes" : "no"}-fg)">${j.v}</b> on “${esc(m.claim)}”</p>
     <div class="label">What was signed</div><code class="msg">${esc(msg)}</code>
-    <div class="label">The judge's note</div><p class="note" style="margin-top:0">“The saved page says this ${j.v === "TRUE" ? "happened" : "did not happen"} before the settle date.” This note is not part of the signed answer.</p></div>
-    <div class="col-b"><div class="label" style="margin-top:14px">The signature</div><table class="sum"><tr><td>Signature</td><td>${esc(j.sig)}</td></tr><tr><td>Checked on chain</td><td>yes</td></tr><tr><td>Source fingerprint</td><td>${esc(m.srcHash)}</td></tr><tr><td>Judge key</td><td>public, listed in the registry</td></tr></table>
+    <div class="label">The judge's note</div><p class="note" style="margin-top:0">“${esc(j.reason || `The saved page says this ${j.v === "TRUE" ? "happened" : "did not happen"} before the settle date.`)}” This note is not part of the signed answer.</p></div>
+    <div class="col-b"><div class="label" style="margin-top:14px">The signature</div><table class="sum"><tr><td>Signature</td><td>${esc(j.sig)}</td></tr><tr><td>Checked on chain</td><td>${onChain ? `yes, by Put Up's program${m.proposeTx ? ` (<a href="${LIVE.explorer(m.proposeTx)}" target="_blank" rel="noopener">transaction</a>)` : ""}` : LIVE ? "no: this older market was checked by the resolver service, off chain" : "yes"}</td></tr><tr><td>Source fingerprint</td><td>${esc(m.srcHash)}</td></tr><tr><td>Judge key</td><td>${j.publicKey ? `<span style="font-family:var(--mono)">${esc(j.publicKey.slice(0, 6))}…${esc(j.publicKey.slice(-4))}</span>, registered in the program` : "public, listed in the registry"}</td></tr></table>
     <div class="label">Check it yourself</div>
     <ol class="steps"><li>Open the source and save the page.</li><li>Hash it. It should match the fingerprint above.</li><li>Verify the signature against the judge's public key.</li></ol>
-    <p class="note">In the prototype these are examples, not real signatures.</p></div></div>`;
+    <p class="note">${real ? "These are the real signed answers. <code>npm run judge</code> re-checks them against the chain." : LIVE ? "This older demo used local test keys, not AI models." : "In the prototype these are examples, not real signatures."}</p></div></div>`;
 }
 
 function bets() {
@@ -588,7 +620,7 @@ function bets() {
   if (!S.wallet) { view.className = "narrow"; view.innerHTML = `<h1>My bets</h1><p class="lede">Your open bets, the ones waiting on judges, and anything ready to redeem.</p>${connectPrompt("Connect a wallet to see your bets.")}`; return wireConnectInline(); }
   const mine = S.bets.map((b) => ({ b, m: MARKETS[b.m] }));
   const ready = mine.filter(({ b, m }) => m.status === "settled" && !b.redeemed && word(b.side) === m.result);
-  const wait = mine.filter(({ m }) => m.status === "resolving" || m.status === "disputed"), open = mine.filter(({ m }) => m.status === "open");
+  const wait = mine.filter(({ m }) => ["resolving", "disputed", "ruling", "objected"].includes(m.status)), open = mine.filter(({ m }) => m.status === "open");
   const rest = mine.filter((x) => ![...ready, ...wait, ...open].includes(x));
   const card = ({ b, m }) => {
     const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
@@ -672,19 +704,19 @@ function how() {
   onWallet = route; view.className = "wide";
   const secs = [["how-steps", "In five steps"], ["how-who", "Who decides"], ["how-wrong", "What can go wrong"], ["how-money", "Money"], ["how-credit", "Ideas we borrowed"]];
   view.innerHTML = `${back}<h1>How Put Up works</h1>
-    ${LIVE ? `<div class="frozen"><b>This is a devnet demo.</b> Markets, bets and payouts are real Solana devnet transactions with test USDC. The judges in this demo are local test keys, not AI models yet.</div>` : `<div class="frozen"><b>This is a prototype.</b> It shows the planned product. Nothing here is connected to Solana yet, and all money is test money.</div>`}
+    ${LIVE ? `<div class="frozen"><b>This is a devnet demo.</b> Markets, bets and payouts are real Solana devnet transactions with test USDC. The judges are real AI models (Claude Haiku and Gemini); the oldest demo market used local test keys.</div>` : `<div class="frozen"><b>This is a prototype.</b> It shows the planned product. Nothing here is connected to Solana yet, and all money is test money.</div>`}
     <div class="howgrid"><nav class="toc" aria-label="On this page"><div class="label" style="margin-top:14px">On this page</div><ol>${secs.map(([id, t]) => `<li><button type="button" data-t="${id}">${t}</button></li>`).join("")}</ol></nav>
     <div class="prose">
     <h2 id="how-steps" tabindex="-1">In five steps</h2>
     <ol class="steps">
       <li><b>Paste a claim.</b> We keep one sentence that can be checked, and the date it settles. Opinions are turned away.</li>
       <li><b>Pick true or false and put up an amount.</b> A price of 62¢ means the crowd gives it about a 62% chance. The price moves as people bet.</li>
-      <li><b>Betting stops</b> once the date passes and someone asks for a ruling.</li>
-      <li><b>Three judges read the same saved copy</b> of the source page. Each signs its answer. Two matching answers from different providers settle it.</li>
+      <li><b>Betting stops</b> ${LIVE ? "at the settle date: the market program refuses trades after its end time." : "once the date passes and someone asks for a ruling."}</li>
+      <li>${LIVE ? `<b>Two judges read the same saved copy</b> of the source page: ${judgeNames()}. Each signs its answer. Put Up's program checks both signatures on chain and settles only if they match. Anyone can object during a ${mins()} window by posting a bond.` : `<b>Three judges read the same saved copy</b> of the source page. Each signs its answer. Two matching answers from different providers settle it.`}</li>
       <li><b>Winners redeem $1 for every share they hold.</b></li>
     </ol>
     <h2 id="how-who" tabindex="-1">Who decides</h2>
-    <p>The judges are AI models from different companies. Their names and keys are public. Each one signs the fingerprint of the page it read, so you can see that all three read the same thing. The design goal is that no one at Put Up can change a ruling.</p>
+    <p>The judges are AI models from different companies. Their names and keys are public. Each one signs the fingerprint of the page it read, so you can see that ${LIVE ? "both" : "all three"} read the same thing. ${LIVE ? "On devnet the markets belong to Put Up's program, so no wallet at Put Up can settle them. What you still trust: Put Up runs the judges and holds their signing keys, and can change the judge list after a 24-hour public wait." : "The design goal is that no one at Put Up can change a ruling."}</p>
     <p>If a matching Kalshi or Polymarket market already exists, we send you there instead and use its result.</p>
     <h2 id="how-wrong" tabindex="-1">What can go wrong</h2>
     <ul class="plain">

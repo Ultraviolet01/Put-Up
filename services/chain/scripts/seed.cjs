@@ -3,7 +3,7 @@
 // Each market starts with 100 test USDC of liquidity. Safe to re-run: claims already in claims.json are skipped.
 const fs = require('fs'); const path = require('path'); const { Connection, Keypair } = require('@solana/web3.js'); const { AnchorProvider, Wallet } = require('@anchor-lang/core');
 const { signingClient, marketNameFor } = require('../src/chain.cjs'); const { DEVNET_RPC, assertDevnet } = require('../src/config.cjs');
-const CLAIMS = path.join(__dirname, '..', 'claims.json');
+const CLAIMS = path.join(__dirname, '..', 'claims-wallet.json'); // older, wallet-resolved markets; the app lists claims.json (scripts/seed-program.cjs)
 const SEEDS = [
   { text: 'Tether holds more than $120B in US Treasury bills.', source: 'tether.io attestation, Q4 2026', end: '2026-12-30', priceBps: 6200 },
   { text: 'Solana processed more than 100 million transactions in a single day in December 2026.', source: 'Solana Explorer daily stats', end: '2026-12-31', priceBps: 4500 },

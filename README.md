@@ -42,7 +42,10 @@ Requires Rust (stable).
 
 4. Open the UI prototype: open `app/index.html` in a browser. It has a phone layout (under 760px), a two-column layout (760px and up) and tables (1024px and up); resize the window to see each.
    See: with `app/live.bundle.js` next to it, the app runs against Solana **devnet**: the home list is
-   real pm-AMM markets, and connecting a wallet lets you bet and redeem with test USDC. Without the
+   real pm-AMM markets opened by Put Up's program (`services/chain/claims.json`, made by `scripts/seed-program.cjs`), and connecting a
+   wallet lets you bet and redeem with test USDC. A market after its date shows the judges' proposed ruling with a countdown, an
+   "Object" button (posts the bond) and a "Settle the market" button once the window has passed; anyone can press either.
+   The older wallet-resolved markets are listed in `services/chain/claims-wallet.json`. Without the
    bundle it falls back to mock data and the "Prototype controls" panel.
 
    To bet you need a wallet on devnet with a little SOL for fees (get it at https://faucet.solana.com)

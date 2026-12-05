@@ -3,7 +3,8 @@
 import { Buffer } from 'buffer';
 globalThis.Buffer = Buffer;
 import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { AnchorProvider } from '@anchor-lang/core';
+import { AnchorProvider, Program } from '@anchor-lang/core';
+import putupIdl from './putup-idl.json';
 import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { PmAmmClient } from '@pm-amm/sdk';
 import claims from '../claims.json';
@@ -14,6 +15,10 @@ const programId = new PublicKey(PROGRAM_ID), mint = new PublicKey(USDC_MINT);
 const rpc = (new URLSearchParams(location.search).get('rpc')) || DEVNET_RPC;
 const conn = new Connection(assertDevnet(rpc), 'confirmed');
 const readClient = PmAmmClient.readOnly(conn, programId, mint);
+// Put Up's own program (programs/putup): the authority of program markets; resolves only from judge signatures it checks.
+const PUTUP = new PublicKey(putupIdl.address); const ppda = (...s) => PublicKey.findProgramAddressSync(s, PUTUP)[0];
+const CONFIG = ppda(Buffer.from('config')), AUTHORITY = ppda(Buffer.from('authority')); const claimPda = (market) => ppda(Buffer.from('claim'), market.toBuffer());
+const readProgram = new Program(putupIdl, { connection: conn }); let config = null;
 const MICRO = 1_000_000, DAY = 86400;
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem('putup.' + k)); } catch { return null; } }, set: (k, v) => localStorage.setItem('putup.' + k, JSON.stringify(v)) };
 
@@ -52,19 +57,38 @@ async function balances() {
   return { sol: lam / LAMPORTS_PER_SOL, usdc: tok ? Number(tok.value.amount) / MICRO : 0 };
 }
 
-/** Load every market listed in claims.json in one RPC call. Ids are stable: 1.. in file order. */
+/** Load every market listed in claims.json in one RPC call, plus each one's state in Put Up's program. Ids are stable: 1.. in file order. */
 async function loadMarkets() {
   const ids = Object.keys(claims), pdas = ids.map((i) => new PublicKey(claims[i].marketPda));
-  const accts = await readClient.program.account.market.fetchMultiple(pdas);
+  const [accts, cls, cfg] = await Promise.all([readClient.program.account.market.fetchMultiple(pdas), readProgram.account.claim.fetchMultiple(pdas.map(claimPda)), readProgram.account.config.fetchNullable(CONFIG)]);
+  if (cfg) config = { bondSol: Number(cfg.bondLamports) / LAMPORTS_PER_SOL, disputeSecs: Number(cfg.disputeSecs), judges: cfg.judges.length };
   const now = Math.floor(Date.now() / 1000);
   markets = ids.map((cid, i) => {
-    const a = accts[i], c = claims[cid]; if (!a) return null;
+    const a = accts[i], c = claims[cid], cl = cls[i]; if (!a) return null;
     const endTs = Number(a.endTs), st = marketState(a, now), settled = !!a.resolved;
+    const byProgram = !!cl && a.authority.equals(AUTHORITY), ps = cl ? Object.keys(cl.state)[0] : null;
+    const prog = byProgram ? { state: ps, answer: cl.answer ? 'TRUE' : 'FALSE', firstAnswer: cl.firstAnswer ? 'TRUE' : 'FALSE', windowEnd: Number(cl.windowEnd), proposer: cl.proposer.toBase58(), disputer: cl.disputer.toBase58(), bondSol: Number(cl.bond) / LAMPORTS_PER_SOL } : null;
+    let status = settled ? 'settled' : now >= endTs ? 'ended' : 'open';
+    if (!settled && prog && (ps === 'proposed' || ps === 'reruled')) status = 'ruling';
+    if (!settled && prog && ps === 'disputed') status = 'objected';
     return { id: i + 1, claimId: cid, pda: c.marketPda, account: a, claim: c.text, source: c.source, by: dateText(endTs), endTs,
-      price: settled ? (a.winningSide === 1 ? 1 : 0) : st.price, status: settled ? 'settled' : now >= endTs ? 'ended' : 'open', result: settled ? (a.winningSide === 1 ? 'TRUE' : 'FALSE') : null,
-      via: 'judges', judges: c.judges, srcHash: c.srcHash, vol: c.vol, traders: c.traders, history: c.history };
+      price: settled ? (a.winningSide === 1 ? 1 : 0) : st.price, status, result: settled ? (a.winningSide === 1 ? 'TRUE' : 'FALSE') : null,
+      via: 'judges', judges: c.judges, srcHash: c.srcHash, vol: c.vol, traders: c.traders, history: c.history, resolver: byProgram ? 'program' : 'wallet', prog, finalizeTx: c.finalizeTx, proposeTx: c.proposeTx, nonce: c.nonce, srcHashFull: c.srcHashFull };
   }).filter(Boolean);
   return markets;
+}
+const programInfo = () => ({ program: PUTUP.toBase58(), authority: AUTHORITY.toBase58(), config });
+const signer = () => { if (!wallet) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' }); return new Program(putupIdl, new AnchorProvider(conn, wallet, { commitment: 'confirmed' })); };
+/** Object to a proposed ruling: posts the bond. The claim then needs every judge to sign again. */
+async function dispute(m) {
+  const sig = await signer().methods.dispute().accountsStrict({ disputer: wallet.publicKey, config: CONFIG, claim: claimPda(new PublicKey(m.pda)), systemProgram: new PublicKey('11111111111111111111111111111111') }).rpc();
+  return { signature: sig };
+}
+/** Anyone can finish a ruling once its window has passed: the program signs pm-AMM's resolve. */
+async function finalize(m) {
+  const sig = await signer().methods.finalize().accountsStrict({ config: CONFIG, authority: AUTHORITY, claim: claimPda(new PublicKey(m.pda)), market: new PublicKey(m.pda),
+    proposer: new PublicKey(m.prog.proposer), disputer: new PublicKey(m.prog.disputer), pmAmmProgram: programId }).rpc();
+  return { signature: sig };
 }
 
 /** Exact quote for a TRUE/FALSE bet of `stakeUsd`. Raw units are 6-dp. */
@@ -113,4 +137,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
