@@ -294,14 +294,16 @@
     .strip { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); padding-right: 24px; }
   }
   @media (min-width: 1024px) { .rows.mk .mk-main .claim { margin: 0; } .rows.mk .mkrow .sub { margin: 6px 0 0; } .rows.mk .mkrow .go { text-align: right; } }
+  #wbtn { white-space: nowrap; } .logo { white-space: nowrap; }
+  @media (max-width: 759px) { #wbtn .bal, .net .nx { display: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <a class="logo" href="#home">Put Up</a>
-    <nav class="strip" aria-label="Main"><a href="#home" data-nav="home">Markets</a><a href="#bets" data-nav="bets">My bets</a><a href="#funding" data-nav="funding">Funding</a><a href="#how" data-nav="how">How it works</a><a href="#docs" data-nav="docs">Docs</a></nav>
-    <span class="net" role="status">devnet · test money</span>
+    <nav class="strip" aria-label="Main"><a href="#how" data-nav="how">How it works</a><a href="#docs" data-nav="docs">Docs</a></nav>
+    <span class="net" role="status">devnet<span class="nx"> · test money</span></span>
     <div id="wallet-slot"></div>
   </header>
   <main id="view" tabindex="-1"></main>
@@ -468,7 +470,7 @@ function openWallet() {
     $("#sh-close").onclick = closeSheet;
     $("#sh-copy").onclick = async () => { try { await navigator.clipboard.writeText(S.wallet.full); $("#w-msg").textContent = "Address copied."; } catch { $("#w-msg").textContent = "Couldn't copy. Select the address above."; } };
     $("#sh-usdc").onclick = async () => { $("#w-msg").textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); renderHeader(); $("#w-msg").textContent = "Done. 1,000 test USDC sent."; } catch (e) { $("#w-msg").textContent = friendly(e); } };
-    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; closeSheet(); renderHeader(); onWallet(); toast("Wallet disconnected."); };
+    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; closeSheet(); renderHeader(); if (/^#(bets|funding)$/.test(location.hash)) location.hash = "#home"; else onWallet(); toast("Wallet disconnected."); };
     return;
   }
   openSheet(`${head("Your wallet")}<table class="sum"><tr><td>Wallet</td><td>${esc(S.wallet.name)}</td></tr><tr><td>Address</td><td>${S.wallet.addr}</td></tr><tr><td>Balance</td><td>${usd(S.wallet.usdc)} test USDC</td></tr><tr><td>Network</td><td>${S.wrong ? "mainnet (wrong)" : "devnet"}</td></tr></table>
@@ -477,9 +479,16 @@ function openWallet() {
   $("#sh-disc").onclick = () => { S.wallet = null; closeSheet(); renderHeader(); onWallet(); toast("Wallet disconnected."); };
 }
 function renderHeader() {
-  $("#wallet-slot").innerHTML = S.wallet ? `<button class="ghost small" id="wbtn" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}">${S.wallet.addr} · ${usd(S.wallet.usdc)}</button>` : `<button class="small" id="wbtn">Connect</button>`;
+  $("#wallet-slot").innerHTML = S.wallet ? `<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}: open wallet, get test USDC or disconnect">${S.wallet.addr}<span class="bal"> · ${usd(S.wallet.usdc)}</span> <span aria-hidden="true">▾</span></button>` : `<button class="small" id="wbtn">Connect</button>`;
   $("#wbtn").onclick = () => (S.wallet ? openWallet() : openConnect());
+  // Signed out: the menu explains (How it works, Docs). Connected: the menu is for using it (Markets, My bets, Funding).
+  const tabs = S.wallet ? [["home", "Markets"], ["bets", "My bets"], ["funding", "Funding"]] : [["how", "How it works"], ["docs", "Docs"]];
+  const nav = document.querySelector("header nav.strip"), key = tabs.map((t) => t[0]).join();
+  if (nav.dataset.key !== key) { nav.dataset.key = key; nav.innerHTML = tabs.map(([h, t]) => `<a href="#${h}" data-nav="${h}">${t}</a>`).join(""); }
+  markNav();
 }
+function markNav() { const n = location.hash.slice(1) || "home", here = n === "welcome" || /^market-/.test(n) ? "home" : n;
+  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === here ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"))); }
 
 /** One transaction as steps: [price moved] -> sign in wallet -> sending -> done or not sent. */
 function runTx(o) {
@@ -1174,8 +1183,7 @@ function route() {
   else if (jj) { judge(MARKETS[jj[1]], +jj[2]); title = "Judge detail"; }
   else { notFound(); title = "Not found"; }
   document.title = title + " · Put Up";
-  const here = name === "home" || name === "welcome" || mm ? "home" : name;
-  document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === here ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  markNav();
   window.scrollTo(0, 0); view.focus({ preventScroll: true });
   view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
 }
