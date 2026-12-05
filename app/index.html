@@ -264,18 +264,29 @@
     .land .cards { grid-template-columns: repeat(3, 1fr); gap: 16px; } .land .cards.two { grid-template-columns: repeat(2, 1fr); }
     .land .band { padding: 40px 44px; display: grid; grid-template-columns: 1.2fr .8fr; gap: 32px; align-items: center; } .land .band h2 { font-size: 38px; }
   }
+
+  .land .hero3 { padding: 18px 0 6px; max-width: 860px; }
+  .land .hero3 h1.big { margin-bottom: 10px; }
+  .land ol.flow { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font: 13px var(--mono); color: var(--mute); }
+  .land ol.flow b { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: 11px; color: var(--ink); margin-right: 4px; }
+  .land ol.flow a { color: var(--ink); }
+  .land .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 4px; }
+  .land .sechead h2 { margin: 0; }
+  .land .proofcard .tag { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--yes-fg); display: block; margin-bottom: 6px; }
+  .land .proofcard .go { color: var(--ink); font-weight: 700; }
+  .land section { margin-bottom: 44px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <a class="logo" href="#welcome">Put Up</a>
+    <a class="logo" href="#home">Put Up</a>
     <nav class="strip" aria-label="Main"><a href="#home" data-nav="home">Markets</a><a href="#bets" data-nav="bets">My bets</a><a href="#funding" data-nav="funding">Funding</a><a href="#how" data-nav="how">How it works</a><a href="#docs" data-nav="docs">Docs</a></nav>
     <span class="net" role="status">devnet · test money</span>
     <div id="wallet-slot"></div>
   </header>
   <main id="view" tabindex="-1"></main>
-  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#funding">Funding</a><a href="#welcome">Home</a><a href="#home">Markets</a></footer>
+  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#funding">Funding</a><a href="#home">Home</a></footer>
   <details class="proto"><summary>Prototype controls (not part of the product)</summary>
     <label>Next transaction: <select id="p-next"><option value="ok">succeeds</option><option value="moved">price moves first</option><option value="rejected">rejected in wallet</option><option value="fail">fails on network</option></select></label>
     <label><input type="checkbox" id="p-wrong"> Wallet is on the wrong network</label>
@@ -493,63 +504,39 @@ function runTx(o) {
 
 // ---- Screens --------------------------------------------------------------------
 function marketCard(m) { return `<a class="slip link" href="#market-${m.id}"><p class="claim">${esc(m.claim)}</p>${bar(m)}<div class="meta">${stateChip(m)}<span>settles ${esc(m.by)}</span></div></a>`; }
-/** Landing page: what Put Up is, why the result can be trusted, how people earn; then into the app. */
-function welcome() {
-  onWallet = route; view.className = "wide land";
-  const all = ready ? Object.values(MARKETS) : [], open = all.filter((m) => m.status === "open" && !(typeof noLiquidity === "function" && noLiquidity(m)));
-  const pick = open.find((m) => (m.vol || 0) > 0) || open[0] || null, traded = all.reduce((a, m) => a + (m.vol || 0), 0);
-  const demo = pick ? `<a class="slipdemo slip link" href="#market-${pick.id}" aria-label="Open this market: ${esc(pick.claim)}"><span class="stamp">LIVE ON DEVNET</span><p class="claim">${esc(pick.claim)}</p>${bar(pick)}<div class="meta">${stateChip(pick)}<span>settles ${esc(pick.by)}</span></div></a>`
-    : `<div class="slipdemo"><span class="stamp">EXAMPLE</span><p class="claim">Tether holds more than $120B in US Treasury bills.</p><div class="bar" role="img" aria-label="TRUE 62 cents, FALSE 38 cents"><div class="y" style="flex-basis:62%">TRUE 62¢</div><div class="n" style="flex-basis:38%">FALSE 38¢</div></div><div class="meta"><span class="chip">open</span><span>settles 31 Dec 2026</span></div></div>`;
-  view.innerHTML = `
-  <section class="hero2"><div class="reveal">
-      <p class="kicker"><span class="dot" aria-hidden="true"></span>Prediction markets on Solana · devnet</p>
-      <h1 class="big">Read something you doubt? <em>Put money on it.</em></h1>
-      <p class="lede">Paste a link or a post. Put Up turns it into a market in one click. When the date comes, two AI judges from different companies read the source, and a locked Solana program checks their signatures before it pays out. No admin can overrule the result.</p>
-      <form class="quick-paste" id="lp-paste"><label class="sr" for="lp-src">Link or claim</label><input id="lp-src" type="text" inputmode="url" placeholder="Paste a link, a post, or a claim" autocomplete="off"><button type="submit">Make it a market</button></form>
-      <div class="cta"><a class="btn" href="#home">Open the app</a><a class="btn ghost" href="#how">How it settles</a></div>
-    </div>
-    <div class="reveal">${demo}</div></section>
-
-  ${ready && all.length ? `<section class="reveal" aria-label="Live numbers"><div class="stats"><div><b>${all.length}</b>markets</div><div><b>${open.length}</b>open for bets</div>${traded > 0 ? `<div><b>${usd(traded)}</b>traded (test USDC)</div>` : `<div><b>1%</b>of every bet to pool funders</div>`}<div><b>2</b>AI judges, 2 companies</div></div></section>` : ""}
-
-  <section aria-labelledby="lp-how"><h2 class="kicker" id="lp-how">How it works</h2><div class="strip3">
-    <div class="step reveal"><b class="n">1</b><h3>Paste what you read</h3><p>A news page, a data page, a post on X. An AI model pulls out one sentence that a date or a number can settle, plus the page to check it against.</p></div>
-    <div class="step reveal"><b class="n">2</b><h3>Bet TRUE or FALSE</h3><p>From $1. The price is the crowd's odds, and each winning share pays $1. Betting closes on the settle date.</p></div>
-    <div class="step reveal"><b class="n">3</b><h3>Two judges settle it</h3><p>Claude and Gemini read the source on the date. Both must sign the same answer, and the program checks the signatures on chain. Anyone can object with a bond.</p></div>
-  </div></section>
-
-  <section aria-labelledby="lp-trust"><h2 class="kicker" id="lp-trust">Why you can trust the result</h2><div class="cards">
-    <div class="card reveal"><span class="tag">No single judge</span><h3>Two models, two companies</h3><p>A ruling needs matching answers from judges made by different vendors. One wrong model cannot settle a market.</p></div>
-    <div class="card reveal"><span class="tag">Checked on chain</span><h3>A program nobody can change</h3><p>Put Up's Solana program verifies each judge's signature itself and is locked: no upgrade key exists. Each market's authority is the program, not a wallet.</p></div>
-    <div class="card reveal"><span class="tag">Open to challenge</span><h3>Object with a bond</h3><p>Disagree with a ruling? Post a bond during the window. Every judge must then sign again on a fresh request before the market can settle.</p></div>
-  </div></section>
-
-  <section aria-labelledby="lp-earn"><h2 class="kicker" id="lp-earn">Earn from markets, not just bets</h2><div class="cards two">
-    <div class="card reveal"><span class="tag">Creators</span><h3>Open a market, earn 1% of every bet</h3><p>Whoever opens a market gets the creator half of the trading fee. Collect it any time from My bets.</p></div>
-    <div class="card reveal"><span class="tag">Funders</span><h3>Fund a pool, earn 1% of every bet</h3><p>Pool funders share 1% of every bet made in the app, in USDC, shown live on the Funding tab and claimable whenever you like. The money in a pool is at risk.</p></div>
-  </div></section>
-
-  <section class="band reveal"><div><h2>Seen a claim today?</h2><p>Turn it into a market in under a minute. Test money only: connect a wallet or use the built-in test wallet.</p></div>
-    <div class="cta" style="margin:0"><a class="btn" href="#home">Open the app</a><a class="btn ghost" href="#docs">Read the docs</a></div></section>
-
-  <p class="fine">Runs on Solana devnet with test USDC. Built for the Solana Perps and Prediction Markets hackathon. Code: <a href="https://github.com/Ultraviolet01/Put-Up" target="_blank" rel="noopener">github.com/Ultraviolet01/Put-Up</a></p>`;
-  $("#lp-paste").onsubmit = (e) => { e.preventDefault(); const v = $("#lp-src").value.trim(); if (!v) { $("#lp-src").focus(); return; } draftInput = v; location.hash = "#check"; };
-}
+/** Home: what Put Up is in one line, the paste box (the core action), then the live markets; the explainers sit below the feed. */
+function welcome() { return home(); }
 function home() {
-  onWallet = route; view.className = "wide";
-  const list = S.list === "loading" ? `<div aria-busy="true" aria-label="Loading bets"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`
-    : S.list === "error" ? `<div class="frozen" role="alert"><b>Couldn't load the list.</b> Check your connection and try again.<br><button id="retry">Try again</button></div>`
-    : S.list === "empty" ? `<div class="slip"><p class="claim" style="margin:0 0 6px">Nothing is being bet on yet.</p><p class="note" style="margin:0">Paste the first claim above.</p></div>`
-    : `<div class="rows mk">${MK_HEAD}${Object.values(MARKETS).map(marketCard).join("")}</div>`;
-  view.innerHTML = `<div class="cols hero"><div class="col-a">
-    <h1>Read something you doubt? Put money on it.</h1>
-    <p class="lede">Paste a link or type a claim. Pick true or false. It settles on a date. <a href="#how">How it works</a></p>
-    <form id="paste"><label class="label" for="src">Link or claim</label>
-      <input id="src" type="text" inputmode="url" placeholder="https://… or type a claim" autocomplete="off"><button class="block" type="submit">Continue</button></form></div>
-    <aside class="panel desk col-b" aria-label="How a bet works"><div class="label">How a bet works</div>
-      <ol class="steps"><li>Paste a claim you doubt.</li><li>Pick TRUE or FALSE. The price is the crowd's odds.</li><li>After the date, judges from different companies settle it.</li><li>Winners redeem $1 for every share.</li></ol></aside></div>
-    <div class="label">Betting now</div>${list}`;
-  $("#paste").onsubmit = (e) => { e.preventDefault(); draftInput = $("#src").value.trim(); location.hash = "#check"; };
+  onWallet = route; view.className = "wide land";
+  const all = Object.values(MARKETS), open = all.filter((m) => m.status === "open"), settledM = all.filter((m) => m.status === "settled");
+  const list = S.list === "loading" ? `<div aria-busy="true" aria-label="Loading markets"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`
+    : S.list === "error" ? `<div class="frozen" role="alert"><b>Couldn't load the markets.</b> Check your connection and try again.<br><button id="retry">Try again</button></div>`
+    : S.list === "empty" || !all.length ? `<div class="slip"><p class="claim" style="margin:0 0 6px">Nothing is being bet on yet.</p><p class="note" style="margin:0">Paste the first claim above.</p></div>`
+    : `<div class="rows mk">${MK_HEAD}${[...open, ...all.filter((m) => m.status !== "open" && m.status !== "settled")].map(marketCard).join("")}</div>`;
+  const proof = settledM[0] ? (() => { const m = settledM[0]; return `<a class="slip link proofcard" href="#market-${m.id}"><span class="tag">Settled by the judges</span><p class="claim">${esc(m.claim)}</p>
+      <div class="meta">${stateChip(m)}<span>${LIVE && m.resolver === "program" ? `ruled by ${judgeNames()}, signatures checked on chain by Put Up's locked program` : "ruled by judges from different companies"}</span><span class="go">See the ruling →</span></div></a>`; })() : "";
+  view.innerHTML = `
+  <section class="hero3"><p class="kicker"><span class="dot" aria-hidden="true"></span>Prediction markets on Solana · devnet, test money</p>
+    <h1 class="big">Read something you doubt? <em>Put money on it.</em></h1>
+    <p class="lede">Paste a link or a post and it becomes a market. On the settle date two AI judges from different companies read the source, and a locked Solana program checks their signatures before anyone is paid.</p>
+    <form class="quick-paste" id="paste"><label class="sr" for="src">Link or claim</label><input id="src" type="text" inputmode="url" placeholder="Paste a link, a post on X, or a claim" autocomplete="off"><button type="submit">Make it a market</button></form>
+    <ol class="flow" aria-label="How it works"><li><b>1</b> Paste</li><li><b>2</b> Bet TRUE or FALSE from $1</li><li><b>3</b> Two AI judges settle it, checked on chain</li><li><a href="#how">How it settles</a></li></ol>
+    ${S.wallet ? "" : `<p class="fine" style="margin:10px 0 0">No wallet? <button class="linkbtn" id="try-test">Try it with a test wallet</button> (nothing to install, test money only).</p>`}
+  </section>
+  <section aria-labelledby="h-live"><div class="sechead"><h2 id="h-live">Betting now</h2><span class="fine">${open.length} open · prices are the crowd's odds</span></div>${list}</section>
+  ${proof ? `<section aria-labelledby="h-proof"><h2 id="h-proof" class="kicker">Proof it settles</h2>${proof}</section>` : ""}
+  <section aria-labelledby="lp-trust"><h2 class="kicker" id="lp-trust">Why you can trust the result</h2><div class="cards">
+    <div class="card"><span class="tag">No single judge</span><h3>Two models, two companies</h3><p>A ruling needs matching answers from judges made by different vendors. One wrong model cannot settle a market.</p></div>
+    <div class="card"><span class="tag">Checked on chain</span><h3>A program nobody can change</h3><p>Put Up's Solana program verifies each judge's signature itself and is locked: no upgrade key exists.</p></div>
+    <div class="card"><span class="tag">Open to challenge</span><h3>Object with a bond</h3><p>Disagree with a ruling? Post a bond during the window. Every judge must then sign again before the market settles.</p></div>
+  </div></section>
+  <section aria-labelledby="lp-earn"><h2 class="kicker" id="lp-earn">Earn from markets, not just bets</h2><div class="cards two">
+    <div class="card"><span class="tag">Creators</span><h3>Open a market, earn 1% of every bet</h3><p>Whoever opens a market gets the creator half of the trading fee. Collect it any time from My bets.</p></div>
+    <div class="card"><span class="tag">Funders</span><h3>Fund a pool, earn 1% of every bet</h3><p>Pool funders share 1% of every bet made in the app, in USDC, live on the <a href="#funding">Funding</a> tab and claimable whenever you like. The money in a pool is at risk.</p></div>
+  </div></section>
+  <p class="fine">Runs on Solana devnet with test USDC. Built for the Solana Perps and Prediction Markets hackathon. Code: <a href="https://github.com/Ultraviolet01/Put-Up" target="_blank" rel="noopener">github.com/Ultraviolet01/Put-Up</a> · <a href="#docs">Docs</a></p>`;
+  $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); if (!v) { $("#src").focus(); return; } draftInput = v; location.hash = "#check"; };
+  const t = $("#try-test"); if (t) t.onclick = () => openConnect();
   const r = $("#retry"); if (r) r.onclick = () => { if (LIVE) { S.list = "loading"; home(); refreshLive().then(() => { S.list = "ok"; route(); }).catch(() => { S.list = "error"; route(); }); return; } S.list = "ok"; $("#p-list").value = "ok"; home(); };
 }
 
@@ -1146,12 +1133,11 @@ const friendly = (e) => { const t = String((e && e.message) || e);
 // ---- Router ---------------------------------------------------------------------
 let draftInput = ""; // what was pasted on the home screen; kept in the page, not in the URL
 function route() {
-  const name = location.hash.slice(1) || "welcome";
+  const name = location.hash.slice(1) || "home";
   const mm = name.match(/^market-(\d+)$/), cc = name.match(/^challenge-(\d+)$/), sh = name.match(/^share-(\d+)$/), jj = name.match(/^judge-(\d+)-(\d+)$/);
   let title = "Put money on a claim";
   if (!ready && !["welcome", "home", "how", "check", "docs"].includes(name)) { onWallet = route; view.className = "wide"; view.innerHTML = `<div aria-busy="true" aria-label="Loading markets"><div class="skel"></div><div class="skel"></div></div>`; document.title = "Loading · Put Up"; return; }
-  if (name === "welcome") { welcome(); title = "Bet on what you just read"; }
-  else if (name === "home") { home(); title = "Markets"; }
+  if (name === "welcome" || name === "home") { home(); title = "Bet on what you just read"; }
   else if (name === "check") { (LIVE ? liveDraft : draft)(draftInput); title = "Check the claim"; }
   else if (name === "how") { how(); title = "How it works"; }
   else if (name === "docs") { docs(); title = "Docs"; }
@@ -1163,7 +1149,7 @@ function route() {
   else if (jj) { judge(MARKETS[jj[1]], +jj[2]); title = "Judge detail"; }
   else { notFound(); title = "Not found"; }
   document.title = title + " · Put Up";
-  const here = name === "home" || mm ? "home" : name;
+  const here = name === "home" || name === "welcome" || mm ? "home" : name;
   document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === here ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   window.scrollTo(0, 0); view.focus({ preventScroll: true });
   view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
