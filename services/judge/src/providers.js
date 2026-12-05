@@ -37,17 +37,21 @@ export const KINDS = {
 };
 
 /** cfg: { id, provider, kind, model, keyEnv?, key?, baseUrl? } */
-export async function askModel(cfg, prompt, { fetchImpl = fetch, env = process.env, timeoutMs = 45_000 } = {}) {
+export async function askModel(cfg, prompt, { fetchImpl = fetch, env = process.env, timeoutMs = 45_000, retries = 3, retryDelayMs = 3000 } = {}) {
   const kind = KINDS[cfg.kind];
   if (!kind) throw coded('unknown_kind', `unknown judge kind ${cfg.kind}`);
   if (!cfg.model) throw coded('no_model', `judge ${cfg.id} has no model set`);
   const key = cfg.key ?? (cfg.keyEnv ? env[cfg.keyEnv] : undefined);
   if (!key) throw coded('no_key', `no API key for judge ${cfg.id} (set ${cfg.keyEnv})`);
   const { url, headers, body } = kind.request(cfg, key, prompt);
-  let res;
-  try { res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) }); }
-  catch (e) { throw coded(e.name === 'TimeoutError' ? 'timeout' : 'network', `${cfg.provider}: ${e.message}`); }
-  const text = await res.text();
+  let res, text;
+  for (let attempt = 0; ; attempt++) { // rate limits (429) and overload (503) are retried with growing waits; real errors are not
+    try { res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) }); }
+    catch (e) { throw coded(e.name === 'TimeoutError' ? 'timeout' : 'network', `${cfg.provider}: ${e.message}`); }
+    text = await res.text();
+    if ((res.status === 429 || res.status === 503) && attempt < retries) { await new Promise((r) => setTimeout(r, retryDelayMs * (attempt + 1))); continue; }
+    break;
+  }
   if (!res.ok) throw coded('http_' + res.status, `${cfg.provider} answered ${res.status}: ${text.slice(0, 160).replace(key, '***')}`);
   let json; try { json = JSON.parse(text); } catch { throw coded('bad_reply', `${cfg.provider} sent a reply that is not JSON`); }
   const out = kind.reply(json);

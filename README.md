@@ -54,7 +54,7 @@ Requires Rust (stable).
    cd services/judge && npm test
    ANTHROPIC_API_KEY=... npm run rule -- --claim "<claim with a number or date>" --url https://<source page>
    ```
-   See: 12 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
+   See: 15 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
    "no answer", and a ruling needs two matching answers from two different vendors. A second vendor:
    set `GEMINI_API_KEY` (model defaults to `gemini-3.5-flash-lite`, override with `JUDGE_GEMINI_MODEL`), or `OPENAI_API_KEY` and `JUDGE_OPENAI_MODEL`.
    `npm run serve` starts the resolver with link-to-claim switched on.
@@ -70,7 +70,7 @@ Requires Rust (stable).
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
-| `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built. 12 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
+| `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built. 15 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed, demo and live scripts | Built. 11 offline tests, a devnet run with test judges (`demo-run.json`) and one with real models (`live-run.json`) |
 | `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
@@ -93,6 +93,13 @@ Source page: https://www.federalreserve.gov/monetarypolicy/openmarket.htm. Judge
 On devnet with a real ruling: `services/chain/scripts/live.cjs` created a 330-second market, bet 5 test USDC, waited for the end time, ran Haiku and Gemini on the Fed page (both TRUE), resolved the market YES on chain and claimed winnings. The public signatures and each judge's answer are in `services/chain/live-run.json`.
 To repeat it: `cd services/chain && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... node scripts/live.cjs "<claim>" https://<source page>` (needs devnet SOL and test USDC on `.keys/authority.json`; see `node scripts/balance.cjs`).
 See: each step prints a devnet explorer link, then `final settled TRUE`.
+
+Checks anyone can run (no keys):
+- `cd services/chain && node scripts/verify.cjs`
+  See: five `ok` lines (two signatures, the two-provider policy, the market name, the chain result) and `all checks passed`.
+- Accuracy against code-computed truth: `cd services/judge && node src/eval.js --rows 12` (needs both API keys).
+  See: 48 claims. In the 5 Dec run Haiku alone was wrong 2 times, Gemini alone 1 time (8 more answers lost to rate limits), and the two-vendor ruling was right 37 times and wrong 0 times (`services/judge/runs/eval-fed-table-2026-12-05.json`).
+- Trading stops at the end time: `services/chain/post-end-swap.json` holds a devnet swap that pm-AMM refused with `MarketExpired`.
 
 Not verified: OpenAI (no model set), a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. The market is resolved by one key (pm-AMM rule); the ruling is public but the chain does not check it.
 

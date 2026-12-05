@@ -1,0 +1,524 @@
+{
+  "summary": {
+    "source": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+    "sourceHash": "sha256:950a7a45bf795eae44c665ab1fa2a4b7d244765ee64ba946cbede86cffecd1fe",
+    "claims": 48,
+    "truthTrue": 12,
+    "truthFalse": 36,
+    "perJudge": {
+      "Anthropic claude-haiku-5-5": {
+        "right": 46,
+        "wrong": 2,
+        "noAnswer": 0
+      },
+      "Google gemini-3.5-flash-lite": {
+        "right": 39,
+        "wrong": 1,
+        "noAnswer": 8
+      }
+    },
+    "ruling": {
+      "right": 37,
+      "wrong": 0,
+      "noAnswer": 11
+    }
+  },
+  "cases": [
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On September 17, 2026, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.50 to 3.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On December 11, 2025, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.50 to 3.75 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On December 11, 2025, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.50 to 3.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On December 11, 2025, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 3.50 to 3.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On December 11, 2025, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On October 30, 2025, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On October 30, 2025, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On October 30, 2025, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On October 30, 2025, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.50 to 3.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On September 18, 2025, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 4.00 to 4.25 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On September 18, 2025, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 4.00 to 4.25 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On September 18, 2025, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 4.00 to 4.25 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On September 18, 2025, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On December 19, 2024, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 4.25 to 4.50 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On December 19, 2024, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 4.25 to 4.50 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On December 19, 2024, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 4.25 to 4.50 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On December 19, 2024, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On November 8, 2024, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 4.50 to 4.75 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On November 8, 2024, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 4.50 to 4.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On November 8, 2024, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 4.50 to 4.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On November 8, 2024, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On September 19, 2024, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 4.75 to 5.00 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On September 19, 2024, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 4.75 to 5.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On September 19, 2024, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 4.75 to 5.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On July 27, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 5.25 to 5.50 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On September 19, 2024, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On July 27, 2023, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 5.25 to 5.50 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On July 27, 2023, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 5.25 to 5.50 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On July 27, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On May 4, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 5.00 to 5.25 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On May 4, 2023, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 5.00 to 5.25 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On May 4, 2023, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 5.00 to 5.25 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On May 4, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On March 23, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 4.75 to 5.00 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On March 23, 2023, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 4.75 to 5.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On March 23, 2023, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 4.75 to 5.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On March 23, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On February 2, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 4.50 to 4.75 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On February 2, 2023, the Federal Reserve lowered the target federal funds rate by 25 basis points to a range of 4.50 to 4.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On February 2, 2023, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 4.50 to 4.75 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On February 2, 2023, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": null
+      },
+      "errors": [
+        "http_429"
+      ]
+    },
+    {
+      "kind": "wrong direction",
+      "truth": "FALSE",
+      "claim": "On December 15, 2022, the Federal Reserve lowered the target federal funds rate by 50 basis points to a range of 4.25 to 4.50 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong size",
+      "truth": "FALSE",
+      "claim": "On December 15, 2022, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 4.25 to 4.50 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "wrong level",
+      "truth": "FALSE",
+      "claim": "On December 15, 2022, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 3.75 to 4.00 percent.",
+      "answers": {
+        "Anthropic": "FALSE",
+        "Google": "FALSE"
+      },
+      "errors": []
+    },
+    {
+      "kind": "true",
+      "truth": "TRUE",
+      "claim": "On December 15, 2022, the Federal Reserve raised the target federal funds rate by 50 basis points to a range of 4.25 to 4.50 percent.",
+      "answers": {
+        "Anthropic": "TRUE",
+        "Google": "TRUE"
+      },
+      "errors": []
+    }
+  ]
+}

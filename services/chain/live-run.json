@@ -36,20 +36,26 @@
         "model": "claude-haiku-5-5",
         "answer": "TRUE",
         "reason": "The page's 2026 table lists September 17 with an increase of 25 basis points and a resulting level of 3.75-4.00 percent, consistent with the prior December 11, 2025 level of 3.50-3.75.",
-        "signature": "mKES1IziHx28czQZGxILiAXyzKmf_1PPWxxpLQERsaN20lJCfigjfiuYh79-QgmsEgzmWxvpwlXq63CwX5KdBQ"
+        "signature": "mKES1IziHx28czQZGxILiAXyzKmf_1PPWxxpLQERsaN20lJCfigjfiuYh79-QgmsEgzmWxvpwlXq63CwX5KdBQ",
+        "judgeId": "judge-a",
+        "publicKey": "vw1A0VtDRcZmN15PrXuQp1GzwfSd7YxIk0sqnZICsTI"
       },
       {
         "provider": "OpenAI",
         "answer": null,
         "reason": "judge judge-b has no model set",
-        "error": "no_model"
+        "error": "no_model",
+        "judgeId": "judge-b",
+        "publicKey": "L80D6OPuQLjAu6HMScugRO1mD7Cy6vs_wb86G-k0EU0"
       },
       {
         "provider": "Google",
         "model": "gemini-3.5-flash-lite",
         "answer": "TRUE",
         "reason": "The 2026 table in the page text shows that on September 17, there was an increase of 25 basis points resulting in a level of 3.75-4.00 percent.",
-        "signature": "urVm7-vHos0Z94hqm98phLa5Byz3BZmScvxQ7YdhdiWtARkRXbMHJqqJjTykpJTR95OCtQvBGNRnyawf39tRDQ"
+        "signature": "urVm7-vHos0Z94hqm98phLa5Byz3BZmScvxQ7YdhdiWtARkRXbMHJqqJjTykpJTR95OCtQvBGNRnyawf39tRDQ",
+        "judgeId": "judge-c",
+        "publicKey": "YIgSJwzDFVCCdsyrLFqofH1IcrLaKjcxA_Y_s7p9OJs"
       }
     ]
   },

@@ -89,12 +89,14 @@ Weaknesses seen in comparable AI-judged markets. "Plan" was the design for our o
 
 | Problem | Plan (own program, dropped) | Now (pm-AMM + resolver) |
 |---|---|---|
-| Owner still has power | No admin path in `settle`; upgrades via multisig | **Not met.** One settler key is the market creator and can resolve any market it created. The "settled ruling exists" check is off-chain code. Swap fee is 2% (set by pm-AMM), half to the creator. |
-| Attestation not checked on chain | Verify ed25519 verdicts on chain | **Not met.** Verdicts are verified in the resolver service only. |
-| One AI provider | Two providers must agree | **Partly met.** A ruling needs two matching answers from two vendors (Haiku 5.5 + Gemini 3.5 Flash-Lite settled a real one). Put Up still generates and holds every judge key, so it is one operator. OpenAI never run. |
-| Front-running | Trading freezes when a challenge opens | **Partly met, not verified.** The resolver freezes; the chain does not know. Our run judged after the market end time. Not checked: that pm-AMM blocks swaps after the end time. |
-| Cherry-picking | Verdict bound to source hash and nonce, one per judge | **Partly met.** Binding and one-per-judge hold in the resolver (tested). We are the relayer, so nothing stops us from re-running and keeping a preferred answer. Haiku is not deterministic. |
-| Circular accuracy claim | Measure against Kalshi/Polymarket outcomes | **Not met.** No accuracy is measured or claimed. Evidence so far: a handful of real rulings (see README). |
+| No real users | n/a | **Not met.** Devnet test money only; no outside traders yet. Nothing here is faked: no self-trading to inflate volume. Needs real people trying the hosted app. |
+| Thin liquidity | n/a | **Test money only.** Each seeded market starts with 100 test USDC from the authority wallet. Not comparable to real funds. |
+| Owner still has power | No admin path in `settle`; upgrades via multisig | **Not met.** One settler key is the market creator and can resolve any market it created. The "settled ruling exists" check is off-chain. Swap fee is 2% (pm-AMM), half to the creator. Mitigation: `services/chain/scripts/verify.cjs` lets anyone check a resolution against the signed verdicts, so a wrong one is provable. It does not prevent it. |
+| Attestation not checked on chain | Verify ed25519 verdicts on chain | **Not met on chain.** Verified in the resolver, and publicly re-checkable with `verify.cjs` (signatures, 2-provider policy, chain result). A tampered answer fails it (tried). |
+| One AI provider | Two providers must agree | **Partly met.** Two matching answers from two vendors are required. Put Up still holds every judge key, so it is one operator. OpenAI never run. |
+| Front-running | Trading freezes when a challenge opens | **Met for judging after the end time.** pm-AMM refuses swaps after the end with `MarketExpired` (tested on devnet, `services/chain/post-end-swap.json`), and `live.cjs` rules only after the end. **Not met:** no freeze for a challenge opened before the end. |
+| Cherry-picking | Verdict bound to source hash and nonce, one per judge | **Partly met.** Binding holds in the resolver. `ruleClaim` now logs every attempt to `services/judge/runs/ledger.jsonl` and refuses a second ask once a ruling settled (tested). The ledger is a file we control, not a public timestamp, and Haiku is not deterministic. |
+| Circular accuracy claim | Measure against Kalshi/Polymarket outcomes | **Partly met.** `services/judge/src/eval.js` scores judges on 48 claims whose truth is computed by code from the Fed table, not by a model: Haiku alone 46/48 right (2 wrong), Gemini alone 39/47 answered right (1 wrong, 8 rate-limited), two-vendor rulings 37 right, 0 wrong, 11 no ruling (3 disagreements, 8 rate limits). One source, one table format, simple claims; the truth is the page the judges read. Not the Kalshi/Polymarket test. |
 
 Known limits, stated up front: judge keys are chosen by whoever runs the registry, one key resolves
 markets on chain, and a model can be wrong. The design reduces what one party can do. It does not remove trust.

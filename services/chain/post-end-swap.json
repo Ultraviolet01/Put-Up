@@ -1,0 +1,19 @@
+{
+  "market": "8qT9L1kLnnE6Qto22dpmdR8JHc1uGCTxEA99kwpTujkF",
+  "createTx": "35Nj5HMGS9QyCnudBFyfVZYemxnoVnKwa5AYRzrY1cwGJw26mXSgt1Mmwi4gx8kmi6Dak53L8bfAPpsJzh7z2bda",
+  "endsAt": "2026-12-05T18:25:00.000Z",
+  "swapBeforeEnd": {
+    "ok": true,
+    "signature": "AdekdMpeXAp11JfMvogkK9toPXJr2QnRVytLzvvbdFSPupthizF9GsfeTvS8yTKMcZK7cYmZm5XyZCTHUcBaG7b"
+  },
+  "swapAfterEnd": {
+    "ok": false,
+    "error": "Simulation failed. \nMessage: Transaction simulation failed: Error processing Instruction 1: custom program error: 0x1772. \nLogs: \n[\n  \"Program ComputeBudget111111111111111111111111111111 invoke [1]\",\n  \"Program ComputeBudget111111111111111111111111111111 success\",\n  \"Program GV1FMGHRYBjQLaghE5fnGuYC",
+    "logs": [
+      "Program log: Instruction: Swap",
+      "Program log: AnchorError thrown in programs/pm_amm/src/instructions/swap.rs:148. Error Code: MarketExpired. Error Number: 6002. Error Message: Market has expired.",
+      "Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y consumed 22611 of 1399850 compute units",
+      "Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y failed: custom program error: 0x1772"
+    ]
+  }
+}
