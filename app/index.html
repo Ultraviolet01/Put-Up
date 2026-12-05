@@ -42,6 +42,7 @@
   button.block { width: 100%; margin-top: 12px; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, dialog:focus-visible, h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   button:disabled { opacity: .45; cursor: not-allowed; }
+  .claim, .meta span, .sum td, .note, .lede { overflow-wrap: anywhere; } /* user text (claims, source links up to 200 chars) must never widen the page */
   .note a, .sum a, .meta a { display: inline-block; padding: 4px 0; min-height: 24px; } /* WCAG 2.5.8: inline links at least 24px tall */
   .linkbtn { min-height: 44px; background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 0 2px; font: inherit; }
   a { color: var(--ink); text-underline-offset: 3px; }

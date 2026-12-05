@@ -107,6 +107,10 @@ Requires Rust (stable).
    text stored on chain; one judge, one vendor, a wrong message or an unknown key are refused; dispute and re-ruling; a stuck dispute
    times out; judge timelock; each market pays its own rent; creator fees go to the creator only; admin handover; a market made by the
    deployed v2 program still resolves after the upgrade). `cargo test --manifest-path putup/Cargo.toml --lib rules`: 4 pass.
+   Stress and attack tests (same folder): `node --test adversarial.test.cjs` (11 attacks), `STRESS_RUNS=200 node --test stress.test.cjs`
+   (random lifecycles checked step by step against a model), `AMM_SWAPS=300 node --test amm.test.cjs` (random swaps on the real pm-AMM).
+   See: all pass. The 5 Dec runs: 200 lifecycles (about 8,000 actions) matched the model; 4 x 300 swaps conserved every micro-USDC and
+   paid every claim; quotes for buys of $1 or more were within 0.01% of the fill (buys under $1: up to about 2%).
 2. Full run on devnet with real judges: `cd services/chain && ANTHROPIC_API_KEY=... GEMINI_API_KEY=... node scripts/live-program.cjs "<claim>" https://<source>`
    See: explorer links for createMarket, addLiquidity, bet, proposeRuling, finalize, claimWinnings, then `final settled TRUE`. The
    5 Dec run is in `services/chain/program-run.json`.

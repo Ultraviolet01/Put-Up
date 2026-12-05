@@ -968,7 +968,7 @@
     {
       "code": 6000,
       "name": "BadJudges",
-      "msg": "Need 2 to 6 judges, distinct keys, from at least 2 vendors"
+      "msg": "Need 2 or 3 judges, distinct keys, from at least 2 vendors"
     },
     {
       "code": 6001,

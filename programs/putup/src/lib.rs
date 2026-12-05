@@ -20,7 +20,9 @@ pub mod rules;
 declare_id!("BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh");
 
 pub const PM_AMM: Pubkey = pubkey!("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
-pub const MAX_JUDGES: usize = 6;
+/// At most 3: a re-ruling after a dispute needs every judge's signature in one transaction, and Solana caps a
+/// transaction at 1232 bytes. Three ed25519 signatures plus the ruling take 1216 bytes; four do not fit (tested).
+pub const MAX_JUDGES: usize = 3;
 /// A disputed claim that every judge has not re-signed after this many dispute windows can be finalized with its first ruling.
 pub const RERULE_WINDOWS: i64 = 12;
 const MARKET_DISC: [u8; 8] = [219, 190, 213, 55, 0, 227, 198, 154];
@@ -243,7 +245,7 @@ pub enum State { Open, Proposed, Disputed, Reruled, Final }
 #[derive(InitSpace)]
 pub struct Config {
     pub admin: Pubkey,
-    #[max_len(6)] pub judges: Vec<Judge>,
+    #[max_len(6)] pub judges: Vec<Judge>,  // space kept at 6 so the deployed account layout does not change
     #[max_len(6)] pub pending: Vec<Judge>,
     pub pending_at: i64, pub timelock_secs: i64, pub dispute_secs: i64, pub bond_lamports: u64,
     pub bump: u8, pub authority_bump: u8,
@@ -399,7 +401,7 @@ pub struct AcceptAdmin<'info> {
 
 #[error_code]
 pub enum PutUpError {
-    #[msg("Need 2 to 6 judges, distinct keys, from at least 2 vendors")] BadJudges,
+    #[msg("Need 2 or 3 judges, distinct keys, from at least 2 vendors")] BadJudges,
     #[msg("Timelock and dispute window must be at least 60 s, bond above 0")] BadSettings,
     #[msg("Nothing is pending for this key")] NothingPending,
     #[msg("The judge change is still timelocked")] Timelocked,
