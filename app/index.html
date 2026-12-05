@@ -42,6 +42,7 @@
   button.block { width: 100%; margin-top: 12px; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible, dialog:focus-visible, h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   button:disabled { opacity: .45; cursor: not-allowed; }
+  .note a, .sum a, .meta a { display: inline-block; padding: 4px 0; min-height: 24px; } /* WCAG 2.5.8: inline links at least 24px tall */
   .linkbtn { min-height: 44px; background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding: 0 2px; font: inherit; }
   a { color: var(--ink); text-underline-offset: 3px; }
   main:focus { outline: 0; }
@@ -471,15 +472,15 @@ function liveDraft(q) {
   const minDate = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   const banner = LD.status === "error" ? `<div class="frozen" role="alert"><b>${LD.code === "no_claim" ? "We found no claim to check on that page." : LD.code === "no_api" ? "Link reading is not connected in this build." : LD.code === "too_many_links" ? "Too many links from you in the last hour." : "We couldn't read that link."}</b> ${esc(LD.code === "no_claim" || LD.code === "no_api" ? "Write the claim below, with a number or a date." : LD.err)}</div>` : "";
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<h1>Check the claim</h1>${banner}
-    <p class="lede">${isLink && LD.status === "ready" ? "An AI model pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>
+    ${banner ? "" : `<p class="lede">${isLink && LD.status === "ready" ? "An AI model pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>`}
     <label class="label" for="claim">Claim</label><textarea id="claim" aria-describedby="warn">${esc(LD.text)}</textarea><p id="warn" class="note" role="status"></p>
     ${LD.note ? `<p class="note">Why this sentence: ${esc(LD.note)}</p>` : ""}
-    <label class="label" for="by">Settles on</label><input id="by" type="date" value="${esc(LD.by)}" min="${minDate}">
+    <label class="label" for="by">Settles on</label><input id="by" type="date" value="${esc(LD.by)}" min="${minDate}" aria-describedby="by-note"><p class="note" id="by-note">The day the source will show the answer. Betting stops then.</p>
     <label class="label" for="srcu">Source the judges will read</label><input id="srcu" type="url" value="${esc(LD.source)}" placeholder="https://…"></div>
-    <div class="col-b sticky"><div class="label" style="margin-top:0">Open it on Put Up</div>
+    <div class="col-b sticky"><div class="label" style="margin-top:24px">Open it on Put Up</div>
     <label class="label" for="liq">Starting pool (test USDC)</label><div class="stake"><span aria-hidden="true">$</span><input id="liq" type="text" inputmode="decimal" value="${LD.liq}"></div>
-    <table class="sum"><tr><td>Who can settle it</td><td>Only Put Up's program, from two judges' signatures</td></tr><tr><td>You pay</td><td>about 0.08 devnet SOL for the accounts, plus the pool</td></tr><tr><td>Starting odds</td><td>50¢ / 50¢</td></tr></table>
-    <p class="note">Your pool money is the first liquidity. This app cannot withdraw it yet; it stays in the market.</p>
+    <table class="sum"><tr><td>Who can settle it</td><td>Only Put Up's program, from two judges' signatures</td></tr><tr><td>You pay</td><td>about 0.065 devnet SOL to open it, plus the pool</td></tr><tr><td>You earn</td><td>1% of every bet on it</td></tr><tr><td>Starting odds</td><td>50¢ / 50¢</td></tr></table>
+    <p class="note">The pool lets people bet from the start. You can take it back while betting is open, from My bets → My markets.</p>
     <button class="block" id="open">${S.wallet ? "Open it" : "Connect a wallet to open it"}</button></div></div>`;
   const sync = () => { LD.text = $("#claim").value; LD.by = $("#by").value; LD.source = $("#srcu").value; LD.liq = parseFloat($("#liq").value) || 0; };
   let dup = null;
@@ -511,8 +512,8 @@ function market(m) {
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
     <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
-    <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>${feesBlock(m)}<div id="pool"></div>
-    <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, the judges (${judgeNames()}) read the source and sign an answer. Put Up's program checks the signatures on chain; anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
+    <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>
+    <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, two AI judges (${judgeNames()}) read the source and must give the same answer. Anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
     <div class="sides" role="group" aria-label="Pick a side">
       <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${y}¢</span></button><button class="side no" data-s="NO"><b>▼ FALSE</b><span>${100 - y}¢</span></button></div>
@@ -522,7 +523,7 @@ function market(m) {
     <div class="quick">${[1, 5, 10, 25].map((v) => `<button class="ghost" data-v="${v}">$${v}</button>`).join("")}</div>
     <table class="sum" id="sum"></table>
     <button class="block" id="bet"></button>
-    <p class="note">${S.wallet ? "" : "Wallet connects when you press the button. "}<button class="linkbtn" id="burner">${S.wallet ? "How is the payout worked out?" : "Try with a test wallet"}</button></p></div></div></div>`;
+    <p class="note">${S.wallet ? "" : "Wallet connects when you press the button. "}<button class="linkbtn" id="burner">${S.wallet ? "How is the payout worked out?" : "Try with a test wallet"}</button></p></div>${feesBlock(m)}<div id="pool"></div></div></div>`;
   let quote = null;
   const update = () => {
     $("#net").innerHTML = netBanner(); wireNet(update);
@@ -578,12 +579,12 @@ function loadMyMarkets() {
     const box = $("#mm"); if (!box) return;
     if (!list.length) { box.innerHTML = `<p class="note">You have not opened a market or put a pool into one. <a href="#home">Paste a link</a> to open one; you earn 1% of every bet on it.</p>`; return; }
     const fees = list.reduce((a, x) => a + x.fees, 0);
-    box.innerHTML = `<div class="stats"><div><b>${list.filter((x) => x.created).length}</b>opened by you</div><div><b>${usd(fees)}</b>creator fees waiting</div><div><b>${list.filter((x) => x.pool !== "0").length}</b>with your pool in it</div></div>` +
+    box.innerHTML = `<div class="stats"><div><b>${list.filter((x) => x.created).length}</b>markets you opened</div><div><b>${usd(fees)}</b>creator fees to collect</div><div><b>${list.filter((x) => x.pool !== "0").length}</b>pools you can take back</div></div>` +
       list.map((x) => { const m = MARKETS[x.id]; return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
         <div class="meta">${stateChip(m)}${x.created ? `<span>you opened it</span>` : ""}${x.created ? `<span>${x.feesClaimable ? `fees waiting: ${usd(x.fees)}` : "older market: its fees are not paid to the creator"}</span>` : ""}${x.pool !== "0" ? `<span>your pool is in it</span>` : ""}</div>
         <div class="btnrow">${x.feesClaimable && x.fees > 0 ? `<button data-fees="${m.id}">Collect ${usd(x.fees)}</button>` : ""}${x.pool !== "0" ? `<button class="ghost" data-pool="${m.id}">${m.status === "open" ? "Withdraw my pool" : "Collect from my pool"}</button>` : ""}</div></div>`; }).join("");
     box.querySelectorAll("[data-fees]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.fees]; runTx({ exec: () => LIVE.claimFees(m), title: "Collect creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Collected. The fees are in your wallet.", links: [{ label: "Back to My bets", href: "#bets" }] }); }));
-    box.querySelectorAll("[data-pool]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.pool]; runTx({ exec: () => LIVE.withdrawPool(m), title: m.status === "open" ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Done. The USDC is in your wallet.", links: [{ label: "Back to My bets", href: "#bets" }] }); }));
+    box.querySelectorAll("[data-pool]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.pool]; let back = null; runTx({ exec: async () => { const r = await LIVE.withdrawPool(m); back = r; return r; }, title: m.status === "open" ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, get doneText() { return back != null ? `${usd(back.usdcBack)} came back to your wallet.${back.leftover ? ` The rest is now ${back.leftover.shares.toFixed(2)} ${word(back.leftover.side)} shares: they pay ${usd(back.leftover.shares)} if it is ${word(back.leftover.side).toLowerCase()}. They show under My bets.` : ""}` : "Done."; }, links: [{ label: "Back to My bets", href: "#bets" }] }); }));
   }).catch((e) => { const box = $("#mm"); if (box) box.innerHTML = `<p class="note">Could not load your markets: ${esc(e.message)}</p>`; });
 }
 /** "Your pool" for a wallet that put liquidity in: withdraw while open; after the end, collect what pm-AMM allows. */
@@ -592,8 +593,12 @@ function wirePool(m) {
   LIVE.myPool(m).then((shares) => {
     if (shares === "0" || !$("#pool")) return;
     const open = m.status === "open";
-    $("#pool").innerHTML = `<div class="label">Your pool</div><p class="note" style="margin-top:0">${open ? "You put liquidity into this market. You can take it back while betting is open: matched TRUE and FALSE shares turn back into USDC, and anything left stays as a bet." : "Betting has closed, so the pool can no longer be withdrawn. You can collect what the pool earned and, once settled, redeem the winning side."}</p><button class="block ghost" id="wd">${open ? "Withdraw my pool" : "Collect from my pool"}</button>`;
-    $("#wd").onclick = () => runTx({ exec: () => LIVE.withdrawPool(m), title: open ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Done. The USDC is in your wallet." });
+    LIVE.poolInfo(m).then((pi) => {
+      const facts = pi ? `<table class="sum"><tr><td>You put in</td><td>${usd(pi.deposited)}</td></tr><tr><td>Your share of the pool</td><td>${pi.sharePct}%</td></tr></table>` : "";
+      $("#pool").innerHTML = `<div class="label">Your pool</div>${facts}<p class="note">${open ? "You can take it back while betting is open. What comes back depends on how people have bet; part of it may come back as a bet on one side." : "Betting has closed, so pm-AMM no longer allows a withdrawal. You can collect what your pool holds and, once settled, the winning side."}</p><button class="block ghost" id="wd">${open ? "Withdraw my pool" : "Collect from my pool"}</button>`;
+      let back = null;
+      $("#wd").onclick = () => runTx({ exec: async () => { const r = await LIVE.withdrawPool(m); back = r; return r; }, title: open ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"], ...(pi ? [["You put in", usd(pi.deposited)]] : [])], apply: refreshLive, get doneText() { return back != null ? `${usd(back.usdcBack)} came back to your wallet.${back.leftover ? ` The rest is now ${back.leftover.shares.toFixed(2)} ${word(back.leftover.side)} shares: they pay ${usd(back.leftover.shares)} if it is ${word(back.leftover.side).toLowerCase()}. They show under My bets.` : ""}` : "Done."; } });
+    });
   }).catch(() => {});
 }
 function wireFees(m) {
@@ -603,6 +608,7 @@ function wireFees(m) {
     el.innerHTML = `${usd(f)} waiting. <button class="linkbtn" id="fees">${mine ? "Collect it" : "Send it to the creator"}</button>`; wireFeesBtn(m); }).catch(() => {});
 }
 function wireFeesBtn(m) { const b = $("#fees"); if (b) b.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.claimFees(m), title: "Send creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"], ["To", m.creator.slice(0, 4) + "…" + m.creator.slice(-4)]], apply: refreshLive, doneText: "Sent. The fees are in the creator's wallet." }) : openConnect()); }
+const fmtLeft = (l) => (l >= 60 ? `${Math.floor(l / 60)} min ${String(l % 60).padStart(2, "0")} s` : `${l} s`);
 const judgeNames = () => "Claude Haiku and Gemini";
 const mins = () => { const c = LIVE && LIVE.programInfo().config; return c ? `${Math.round(c.disputeSecs / 60)}-minute` : "short"; };
 function whoRules(m) {
@@ -618,15 +624,29 @@ function ruling(m) {
   let what;
   if (m.status === "objected") what = `<div class="frozen" role="status"><b>Someone objected</b> and posted a ${cfg.bondSol} SOL bond. The ruling of ${p.answer} now needs every judge to sign again on a new reading of the source. If the answer changes, the objector gets the bond back; if not, it goes to whoever sent the first ruling.</div>`;
   else if (rerule) what = `<div class="frozen" role="status"><b>Re-ruled after an objection: ${p.answer}.</b> Every judge signed it. Anyone can settle the market now.</div>`;
-  else if (left > 0) what = `<div class="frozen" role="status"><b>The judges ruled ${p.answer}.</b> The program checked both signatures on chain. Anyone can object in the next <span id="left">${Math.ceil(left / 60)} min</span> by posting a ${cfg.bondSol} SOL bond. After that, anyone can settle the market.</div>`;
+  else if (left > 0) what = `<div class="frozen" role="status"><b>The judges ruled ${p.answer}.</b> Both signatures were checked before the ruling was accepted. If you think it is wrong, you have <span id="left" aria-live="off">${fmtLeft(left)}</span> to object. After that, anyone can settle the market.</div>`;
   else what = `<div class="frozen" role="status"><b>The judges ruled ${p.answer}</b> and nobody objected in time. Anyone can settle the market now.</div>`;
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>was due ${esc(m.by)}</span></div></div>
-    <div class="label">Proposed result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${what}${positionBlock(m)}</div>
+    <div class="label">Proposed result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${what}<div id="evidence"><p class="note" role="status">Loading what the judges signed…</p></div>${positionBlock(m)}</div>
     <div class="col-b"><div style="margin-top:14px">
       ${canFinish ? `<button class="block" id="fin">Settle the market</button>` : ""}
-      ${m.status !== "objected" && !rerule && left > 0 ? `<button class="block ghost" id="obj">Object with a ${cfg.bondSol} SOL bond</button>` : ""}
-      <p class="note">Bets are closed: pm-AMM stops trading at the end time. <a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">The market on chain</a>.</p></div></div></div>`;
+      ${m.status !== "objected" && !rerule && left > 0 ? `<button class="block ghost" id="obj">Object with a ${cfg.bondSol} SOL bond</button><p class="note" id="obj-note">The bond comes back to you if the judges change the answer. It is paid in SOL, not USDC.</p>` : ""}
+      <p class="note">Betting closed on the settle date. <a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">See this market on Solana Explorer</a></p></div></div></div>`;
   wireConnectInline();
+  // Live countdown: when the window closes, redraw so Object turns into Settle.
+  clearInterval(window.__tick); if (!canFinish && left > 0 && m.status === "ruling") window.__tick = setInterval(() => {
+    const el = $("#left"); if (!el) return clearInterval(window.__tick); const l = p.windowEnd - Math.floor(Date.now() / 1000);
+    if (l <= 0) { clearInterval(window.__tick); ruling(m); return; } el.textContent = fmtLeft(l); }, 1000);
+  // What the judges signed, read from the proposing transaction.
+  LIVE.rulingEvidence(m).then((e) => { const box = $("#evidence"); if (!box) return;
+    if (!e) { box.innerHTML = `<p class="note">The signed ruling could not be read from the chain right now.</p>`; return; }
+    box.innerHTML = `<div class="label">What the judges signed</div><table class="sum">${e.judges.map((j) => `<tr><td>${esc(j.vendor === "anthropic" ? "Claude Haiku (Anthropic)" : j.vendor === "google" ? "Gemini (Google)" : j.vendor)}</td><td>${esc(e.answer)}</td></tr>`).join("")}
+      <tr><td>Source they read</td><td><a href="${esc(m.source)}" target="_blank" rel="noopener">${esc(m.source.replace(/^https?:\/\//, "").slice(0, 40))}</a></td></tr><tr><td>Page fingerprint</td><td style="font-family:var(--mono)">${esc((e.sourceHash || "").slice(0, 19))}…</td></tr></table>
+      <p class="note">Open the source and check it yourself. The judges' written reasons are not stored on chain. <a href="${LIVE.explorer(e.tx)}" target="_blank" rel="noopener">The signed ruling on Solana Explorer</a></p>`; }).catch(() => {});
+  // The bond is in SOL: say whether this wallet has enough, before it signs.
+  if (S.wallet && $("#obj")) LIVE.balances().then((b) => { const need = (cfg.bondSol || 0) + 0.002, o = $("#obj"), n = $("#obj-note"); if (!o || !b) return;
+    if (b.sol < need) { o.disabled = true; n.innerHTML = `This wallet has ${b.sol.toFixed(3)} SOL; the bond needs ${cfg.bondSol} SOL plus a fee. Get devnet SOL at <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a>.`; }
+    else n.textContent = `The bond comes back to you if the judges change the answer. It is paid in SOL (you have ${b.sol.toFixed(3)}).`; }).catch(() => {});
   const o = $("#obj"); if (o) o.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.dispute(m), title: `Object to ${p.answer}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["Bond", `${cfg.bondSol} SOL`], ["Back to you if", "the judges change the answer"]],
     apply: refreshLive, doneText: "Objection recorded. Every judge must now sign again." }) : openConnect());
   const f = $("#fin"); if (f) f.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.finalize(m), title: "Settle the market", rows: [["Market", m.claim.slice(0, 32) + "…"], ["Result", p.answer]],
@@ -704,13 +724,15 @@ function bets() {
   const card = ({ b, m }) => {
     const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
     return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
-      <div class="meta">${res}<span>${stk(b.stake)} on ${word(b.side)}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span></div>
+      <div class="meta">${res}<span>${b.stake != null ? `${usd(b.stake)} on ${word(b.side)}` : `on ${word(b.side)}`}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span></div>
       ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Redeem ${usd(b.payout)}</button>` : ""}</div>`;
   };
   const group = (t, list) => (list.length ? `<div class="label">${t}</div><div class="rows bt"><div class="head" aria-hidden="true"><span>Claim</span><span>Status</span><span>Your bet</span><span>Pays</span><span></span></div>${list.map(card).join("")}</div>` : "");
-  const staked = mine.filter(({ m }) => m.status !== "settled").reduce((a, { b }) => a + (b.stake || 0), 0), owed = ready.reduce((a, { b }) => a + b.payout, 0);
+  const live = mine.filter(({ m }) => m.status !== "settled"), owed = ready.reduce((a, { b }) => a + b.payout, 0);
+  const paysIfRight = live.reduce((a, { b }) => a + (b.payout || 0), 0), unknownStake = mine.some(({ b }) => b.stake == null);
   view.innerHTML = `<h1>My bets</h1><p class="lede">Wallet ${S.wallet.addr} · ${usd(S.wallet.usdc)} test USDC</p>
-    <div class="stats"><div><b>${usd(staked)}</b>still in play</div><div><b>${usd(owed)}</b>ready to redeem</div><div><b>${usd(S.wallet.usdc)}</b>test USDC in wallet</div></div>
+    <div class="stats"><div><b>${usd(paysIfRight)}</b>pays if you are right</div><div><b>${usd(owed)}</b>ready to redeem</div><div><b>${usd(S.wallet.usdc)}</b>test USDC in wallet</div></div>
+    ${unknownStake ? `<p class="note">Some bets were placed in another browser, so the amount you put up is not shown. What they pay comes from the chain and is exact.</p>` : ""}
     ${mine.length ? group("Ready to redeem", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}
     ${LIVE ? `<h2 id="my-markets" style="margin-top:28px">My markets</h2><div id="mm"><p class="note" role="status">Loading the markets you opened or put a pool into…</p></div>` : ""}`;
   if (LIVE) loadMyMarkets();
@@ -861,6 +883,8 @@ $("#p-draft").onchange = (e) => { S.draft = e.target.value; if (location.hash ==
 addEventListener("hashchange", () => { if (dlg.open) closeSheet(); route(); });
 renderHeader(); route();
 if (LIVE) {
+  // Live: never show the sample markets, even if loading from the chain fails.
+  Object.keys(MARKETS).forEach((k) => delete MARKETS[k]);
   document.querySelector("details.proto").hidden = true; S.list = "loading"; home_if_current();
   (async () => {
     try {

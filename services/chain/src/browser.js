@@ -26,6 +26,7 @@ const readProgram = new Program(putupIdl, { connection: conn }); let config = nu
 const MICRO = 1_000_000, DAY = 86400;
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem('putup.' + k)); } catch { return null; } }, set: (k, v) => localStorage.setItem('putup.' + k, JSON.stringify(v)) };
 
+// The browser Buffer has no 'base64url' encoding, so judge keys are converted from base64 by hand (see toString calls).
 let wallet = null, client = null, markets = [];
 const short = (pk) => { const s = pk.toBase58(); return s.slice(0, 4) + '…' + s.slice(-4); };
 const dateText = (ts) => new Date(ts * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -73,7 +74,8 @@ async function loadMarkets() {
   }
   const ids = Object.keys(all), pdas = ids.map((i) => new PublicKey(all[i].marketPda));
   const [accts, cls, cfg] = await Promise.all([readClient.program.account.market.fetchMultiple(pdas), readProgram.account.claim.fetchMultiple(pdas.map(claimPda)), readProgram.account.config.fetchNullable(CONFIG)]);
-  if (cfg) config = { bondSol: Number(cfg.bondLamports) / LAMPORTS_PER_SOL, disputeSecs: Number(cfg.disputeSecs), judges: cfg.judges.length };
+  if (cfg) config = { bondSol: Number(cfg.bondLamports) / LAMPORTS_PER_SOL, disputeSecs: Number(cfg.disputeSecs), judges: cfg.judges.length,
+    judgeList: cfg.judges.map((j) => ({ key: Buffer.from(j.key).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), vendor: Buffer.from(j.vendor).toString('utf8').replace(/\0+$/, '') })) };
   const now = Math.floor(Date.now() / 1000);
   markets = ids.map((cid0, i) => { let cid = cid0;
     const a = accts[i], c = all[cid], cl = cls[i]; if (!a) return null;
@@ -99,7 +101,7 @@ async function myPool(m) { if (!client) return '0'; const p = await readClient.f
  * After the end time pm-AMM refuses withdrawals (MarketAlreadyResolved), so: collect residuals, then redeem the winning side. */
 async function withdrawPool(m) {
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
-  const market = new PublicKey(m.pda), shares = await myPool(m); const sigs = [];
+  const market = new PublicKey(m.pda), shares = await myPool(m); const sigs = []; const before = (await balances()).usdc;
   if (m.status === 'open') {
     if (shares !== '0') sigs.push(await client.send.withdrawLiquidity(market, shares));
     const bal = async (mt) => BigInt((await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mt, wallet.publicKey)).catch(() => ({ value: { amount: '0' } }))).value.amount);
@@ -109,7 +111,35 @@ async function withdrawPool(m) {
     sigs.push(await client.send.claimLpResiduals(market)); if (m.status === 'settled') sigs.push(await client.send.claimWinnings(market));
   }
   if (!sigs.length) throw new Error('You have no pool in this market.');
-  return { signature: sigs[sigs.length - 1], signatures: sigs };
+  const after = (await balances()).usdc;
+  // What did not come back as USDC is now held as shares on one side; each pays $1 if that side wins.
+  const tok = async (mt) => Number((await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mt, wallet.publicKey)).catch(() => ({ value: { amount: '0' } }))).value.amount) / MICRO;
+  const [y, n] = m.status === 'open' ? await Promise.all([tok(m.account.yesMint), tok(m.account.noMint)]) : [0, 0];
+  return { signature: sigs[sigs.length - 1], signatures: sigs, usdcBack: Math.max(0, after - before), leftover: y > n ? { side: 'YES', shares: y - n } : n > y ? { side: 'NO', shares: n - y } : null };
+}
+/** What the connected wallet put into a market's pool and its share of the pool now (facts the chain holds; not a valuation). */
+async function poolInfo(m) {
+  if (!client) return null; const p = await readClient.fetchLpPosition(new PublicKey(m.pda), wallet.publicKey).catch(() => null); if (!p || p.shares.isZero()) return null;
+  const total = BigInt(m.account.totalLpShares.toString()), mine = BigInt(p.shares.toString());
+  return { deposited: Number(p.collateralDeposited) / MICRO, sharePct: total > 0n ? Number((mine * 10000n) / total) / 100 : 0 };
+}
+/** The evidence behind a proposed ruling, read from the chain: which registered judges signed, what they signed, and the transaction. */
+async function rulingEvidence(m) {
+  const sigs = await conn.getSignaturesForAddress(claimPda(new PublicKey(m.pda)), { limit: 25 });
+  for (const s of sigs) {
+    const tx = await conn.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 }); if (!tx || tx.meta.err) continue;
+    if (!(tx.meta.logMessages || []).some((l) => l.includes('Instruction: ProposeRuling'))) continue;
+    const keys = tx.transaction.message.staticAccountKeys, ED = 'Ed25519SigVerify111111111111111111111111111', judges = []; let msg = null;
+    for (const ix of tx.transaction.message.compiledInstructions) {
+      if (keys[ix.programIdIndex].toBase58() !== ED) continue; const d = Buffer.from(ix.data);
+      for (let i = 0; i < d[0]; i++) { const o = 2 + i * 14, pk = d.readUInt16LE(o + 4), mo = d.readUInt16LE(o + 8), ml = d.readUInt16LE(o + 10);
+        const key = d.subarray(pk, pk + 32).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); msg = d.subarray(mo, mo + ml).toString('utf8');
+        const reg = (config?.judgeList || []).find((j) => j.key === key); judges.push({ key, vendor: reg ? reg.vendor : 'not registered' }); }
+    }
+    const [, claimId, sourceHash, nonce, answer] = (msg || '').split('|');
+    return { tx: s.signature, judges, claimId, sourceHash, nonce, answer, message: msg };
+  }
+  return null;
 }
 /** Creator fees waiting in a v3 market's own account, in USDC (0 for older markets). */
 async function feesWaiting(m) {
@@ -224,4 +254,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, poolInfo, rulingEvidence, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
