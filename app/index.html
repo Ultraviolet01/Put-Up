@@ -103,6 +103,7 @@
   .skel { height: 150px; border-radius: 10px; margin: 12px 0; background: var(--rule); opacity: .55; }
   @media (prefers-reduced-motion: no-preference) { .skel { animation: pulse 1.2s ease-in-out infinite; } }
   @keyframes pulse { 50% { opacity: .25; } }
+  .share-img { display: block; width: 100%; height: auto; border-radius: 12px; margin: 12px 0; box-shadow: 0 6px 18px -10px rgba(0,0,0,.35); }
   .card-share { background: var(--card); border: 1.5px solid var(--ink); border-radius: 14px; padding: 20px; margin: 12px 0; }
   .card-share .brand { font: 700 14px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin-bottom: 10px; display: flex; justify-content: space-between; }
   .card-share .claim { font-size: 24px; }
@@ -272,7 +273,8 @@ const S = { wallet: null, wrong: false, next: "ok", list: "ok", draft: "ok",
   bets: [ { m: 2, side: "YES", stake: 5, payout: 8.06, redeemed: false }, { m: 3, side: "YES", stake: 5, payout: 5.49, redeemed: false },
           { m: 5, side: "NO", stake: 10, payout: 14.2, redeemed: false }, { m: 6, side: "NO", stake: 5, payout: 6.1, redeemed: false } ] };
 const WALLETS = ["Phantom", "Solflare", "Test wallet (devnet)"];
-const SHARE_URL = (id) => "putup.example/market/" + id;
+// The real address of a market in this app (the page plus #market-N). It only reaches others once the app is hosted.
+const SHARE_URL = (id) => location.origin + location.pathname + "#market-" + id;
 
 // ---- Pricing, same shape as crates/fpmm -----------------------------------------
 const priceYes = (m) => (m.price != null ? m.price : m.no / (m.yes + m.no));
@@ -566,7 +568,7 @@ function market(m) {
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
     <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
-    <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>
+    <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">${myBet(m) ? "Share my prediction" : "Share this claim"}</a></div>
     <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, two AI judges (${judgeNames()}) read the source and must give the same answer. Anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
     <div class="sides" role="group" aria-label="Pick a side">
@@ -609,7 +611,7 @@ function market(m) {
     runTx({ exec: LIVE ? () => LIVE.buy(m, side, stake) : null, title: `Put up ${usd(stake)} on ${w}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You put up", usd(stake)], ["Pays out if " + w.toLowerCase(), usd(quote.shares)]],
       moved: { from: [`${Math.round(quote.avg * 100)}¢`, usd(quote.shares)], to: [`${moveTo}¢`, usd(newPay)] },
       apply: LIVE ? refreshLive : () => { S.wallet.usdc -= stake; S.bets.push({ m: m.id, side, stake, payout: S.next === "moved" ? newPay : quote.shares, redeemed: false }); },
-      doneText: `You put up ${usd(stake)} on ${w}. It pays ${usd(quote.shares)} if it is ${w.toLowerCase()}.`, links: [{ label: "See my bets", href: "#bets" }, { label: "Share this claim", href: "#share-" + m.id }] });
+      doneText: `You put up ${usd(stake)} on ${w}. It pays ${usd(quote.shares)} if it is ${w.toLowerCase()}.`, links: [{ label: "See my bets", href: "#bets" }, { label: "Share my prediction", href: "#share-" + m.id }] });
   };
   $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect()); wireFees(m); wirePool(m);
   update();
@@ -821,7 +823,7 @@ function bets() {
   const card = ({ b, m }) => {
     const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
     return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
-      <div class="meta">${res}<span>${b.stake != null ? `${usd(b.stake)} on ${word(b.side)}` : `on ${word(b.side)}`}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span></div>
+      <div class="meta">${res}<span>${b.stake != null ? `${usd(b.stake)} on ${word(b.side)}` : `on ${word(b.side)}`}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span><a href="#share-${m.id}">Share</a></div>
       ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Redeem ${usd(b.payout)}</button>` : ""}</div>`;
   };
   const group = (t, list) => (list.length ? `<div class="label">${t}</div><div class="rows bt"><div class="head" aria-hidden="true"><span>Claim</span><span>Status</span><span>Your bet</span><span>Pays</span><span></span></div>${list.map(card).join("")}</div>` : "");
@@ -878,21 +880,71 @@ function challenge(m) {
   update();
 }
 
+/** The share card as an image (1200 x 630, the usual size for posts). With a bet on this market it is "My prediction". */
+function drawCard(m, bet) {
+  const W = 1200, H = 630, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  const C = { paper: "#f4efe5", card: "#faf8f2", ink: "#1b1a16", mute: "#6b6658", yes: "#1f6b45", no: "#b83a1a", rule: "#d8d2c4" };
+  const cs = getComputedStyle(document.documentElement), serif = cs.getPropertyValue("--serif").trim() || "Georgia, serif", mono = cs.getPropertyValue("--mono").trim() || "monospace";
+  x.fillStyle = C.paper; x.fillRect(0, 0, W, H);
+  x.fillStyle = C.card; x.strokeStyle = C.ink; x.lineWidth = 3; x.beginPath(); x.roundRect(36, 36, W - 72, H - 72, 22); x.fill(); x.stroke();
+  const L = 84, R = W - 84, side = bet ? word(bet.side) : null, t = side === "TRUE";
+  x.fillStyle = C.mute; x.font = `700 26px ${mono}`; x.textBaseline = "alphabetic"; x.fillText(bet ? "MY PREDICTION · PUT UP" : "PUT UP", L, 98);
+  x.textAlign = "right"; x.fillText(m.status === "settled" ? `SETTLED ${m.result}` : `SETTLES ${m.by.toUpperCase()}`, R, 98); x.textAlign = "left";
+  // The claim, wrapped, shrinking until it fits in four lines.
+  let size = 58, lines;
+  const wrap = (f) => { x.font = `700 ${f}px ${serif}`; const out = []; let line = ""; for (const w of m.claim.split(/\s+/)) { const tr = line ? line + " " + w : w; if (x.measureText(tr).width > R - L && line) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; };
+  // Pick the largest size at which the claim, the side row and the odds bar all fit above the footer.
+  const FOOT = H - 66, BAR = 58, row = bet ? 92 : 70, fits = (f, n) => 172 + n * f * 1.18 + 18 + row + BAR <= FOOT - 36;
+  while (size > 30) { lines = wrap(size); if (lines.length <= 4 && fits(size, lines.length)) break; size -= 2; }
+  lines = wrap(size); if (lines.length > 4) { lines = lines.slice(0, 4); lines[3] = lines[3].replace(/\s*\S*$/, "") + "…"; }
+  x.fillStyle = C.ink; lines.forEach((l, i) => x.fillText(l, L, 172 + i * size * 1.18));
+  let y = 172 + lines.length * size * 1.18 + 18;
+  if (bet) {
+    const pill = (t ? "▲ " : "▼ ") + side; x.font = `700 40px ${mono}`; const pw = x.measureText(pill).width + 44;
+    x.fillStyle = t ? C.yes : C.no; x.beginPath(); x.roundRect(L, y, pw, 64, 12); x.fill(); x.fillStyle = "#fff"; x.fillText(pill, L + 22, y + 46);
+    const won = m.status === "settled" && m.result === side, lost = m.status === "settled" && !won;
+    const line = won ? `Won ${usd(bet.payout)}` : lost ? "Lost this one" : `${bet.stake != null ? usd(bet.stake) + " in · " : ""}pays ${usd(bet.payout)} if ${side.toLowerCase()}`;
+    x.fillStyle = C.ink; x.font = `700 34px ${mono}`; x.fillText(line, L + pw + 24, y + 44); y += 92;
+  } else { x.fillStyle = C.mute; x.font = `400 30px ${mono}`; x.fillText("What do you think? Put money on it.", L, y + 40); y += 70; }
+  // The odds bar.
+  const p = m.status === "settled" ? (m.result === "TRUE" ? 1 : 0) : priceYes(m), yb = y, bw = R - L, split = L + bw * Math.min(Math.max(p, 0.08), 0.92);
+  x.save(); x.beginPath(); x.roundRect(L, yb, bw, 58, 10); x.clip(); x.fillStyle = C.yes; x.fillRect(L, yb, split - L, 58); x.fillStyle = C.no; x.fillRect(split, yb, R - split, 58); x.restore();
+  x.strokeStyle = C.ink; x.lineWidth = 2.5; x.beginPath(); x.roundRect(L, yb, bw, 58, 10); x.stroke();
+  x.fillStyle = "#fff"; x.font = `700 28px ${mono}`;
+  if (m.status === "settled") { x.fillStyle = m.result === "TRUE" ? C.yes : C.no; x.save(); x.beginPath(); x.roundRect(L, yb, bw, BAR, 10); x.clip(); x.fillRect(L, yb, bw, BAR); x.restore(); x.strokeStyle = C.ink; x.beginPath(); x.roundRect(L, yb, bw, BAR, 10); x.stroke();
+    x.fillStyle = "#fff"; x.fillText(`${m.result === "TRUE" ? "▲" : "▼"} ${m.result} · settled by the judges`, L + 20, yb + 39); }
+  else { x.fillText(`TRUE ${pct(p)}¢`, L + 20, yb + 39); x.textAlign = "right"; x.fillText(`FALSE ${100 - pct(p)}¢`, R - 20, yb + 39); x.textAlign = "left"; }
+  x.fillStyle = C.mute; x.font = `400 24px ${mono}`; x.fillText("Solana devnet · test money · settled by AI judges, checked on chain", L, H - 66);
+  return c;
+}
 function share(m) {
   if (!m) return notFound("We can't find that market.");
   onWallet = route; view.className = "wide";
-  const link = SHARE_URL(m.id), y = pct(priceYes(m)), text = `“${m.claim}” TRUE ${y}¢ / FALSE ${100 - y}¢. Bet on it: ${link}`;
-  view.innerHTML = `<div class="cols"><div class="col-a">${backTo("#market-" + m.id, "market")}<h1>Share this claim</h1><p class="lede">Anyone with the link can see the claim and bet on it.</p>
-    <div class="card-share" aria-label="Preview of the shared card"><div class="brand"><span>Put Up</span><span>${esc(m.by)}</span></div><p class="claim">${esc(m.claim)}</p>${bar(m)}<div class="meta"><span>${link}</span></div></div>
-    <p class="note" style="margin-top:0">This is the card people see when the link is pasted into a post.</p></div>
-    <div class="col-b"><label class="label" for="lnk" style="margin-top:14px">Link</label><input id="lnk" type="text" readonly value="${link}">
-    <div class="btnrow"><button id="copy-link">Copy link</button><button class="ghost" id="copy-text">Copy as text</button></div><p id="copied" class="hint" role="status"></p></div></div>`;
+  const bet = myBet(m), link = SHARE_URL(m.id), y = pct(priceYes(m)), side = bet ? word(bet.side) : null;
+  const text = bet ? `My prediction: ${side} on “${m.claim}” (${side === "TRUE" ? y : 100 - y}¢ now). Bet on it: ${link}` : `“${m.claim}” TRUE ${y}¢ / FALSE ${100 - y}¢. Bet on it: ${link}`;
+  const canvas = drawCard(m, bet), png = canvas.toDataURL("image/png"), file = `put-up-${m.claimId || m.id}.png`;
+  const hosted = /^https?:/.test(location.protocol);
+  view.innerHTML = `<div class="cols"><div class="col-a">${backTo("#market-" + m.id, "market")}<h1>${bet ? "Share my prediction" : "Share this claim"}</h1>
+    <p class="lede">${bet ? `You are on ${side}. Save the card and post it with the link.` : "Save the card and post it with the link. Anyone with the link can bet on it."}</p>
+    <img class="share-img" src="${png}" alt="${esc(bet ? `My prediction: ${side} on “${m.claim}”` : `“${m.claim}”, TRUE ${y} cents, FALSE ${100 - y} cents`)}" width="1200" height="630">
+    ${S.wallet ? "" : `<p class="note">Connect your wallet to put your own side and payout on the card.</p>`}</div>
+    <div class="col-b"><label class="label" for="lnk" style="margin-top:14px">Link</label><input id="lnk" type="text" readonly value="${esc(link)}">
+    ${hosted ? "" : `<p class="note">This copy of the app is opened from a file, so the link only works on this computer. It works for everyone once the app is hosted.</p>`}
+    <div class="btnrow"><a class="btn" id="save" href="${png}" download="${file}">Save image</a><button class="ghost" id="share-it" hidden>Share…</button></div>
+    <div class="btnrow"><button class="ghost" id="copy-link">Copy link</button><button class="ghost" id="copy-text">Copy as text</button></div><p id="copied" class="hint" role="status"></p></div></div>`;
   const copy = async (what, msg) => {
     try { await navigator.clipboard.writeText(what); $("#copied").textContent = msg; }
     catch { $("#lnk").value = what; $("#lnk").select(); $("#copied").textContent = "Couldn't copy automatically. It's selected: press Ctrl+C or Cmd+C."; }
   };
   $("#copy-link").onclick = () => copy(link, "Link copied.");
   $("#copy-text").onclick = () => copy(text, "Text copied.");
+  $("#save").onclick = () => { $("#copied").textContent = "Image saved."; };
+  // The phone's share sheet, with the image attached, where the browser supports it.
+  canvas.toBlob((blob) => {
+    const f = blob && new File([blob], file, { type: "image/png" }), b = $("#share-it");
+    if (!b || !f || !navigator.canShare || !navigator.canShare({ files: [f] })) return;
+    b.hidden = false; b.onclick = () => navigator.share({ files: [f], text, title: "Put Up" }).then(() => ($("#copied").textContent = "Shared.")).catch(() => {});
+  }, "image/png");
 }
 
 function notFound(msg) {
