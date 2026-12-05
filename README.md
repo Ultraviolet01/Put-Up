@@ -56,7 +56,7 @@ Requires Rust (stable).
    ```
    See: 11 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
    "no answer", and a ruling needs two matching answers from two different vendors. A second vendor:
-   set `OPENAI_API_KEY` and `JUDGE_OPENAI_MODEL`, or `GEMINI_API_KEY` and `JUDGE_GEMINI_MODEL`.
+   set `GEMINI_API_KEY` (model defaults to `gemini-3.5-flash-lite`, override with `JUDGE_GEMINI_MODEL`), or `OPENAI_API_KEY` and `JUDGE_OPENAI_MODEL`.
    `npm run serve` starts the resolver with link-to-claim switched on.
 
 7. Run the linter:

@@ -30,7 +30,7 @@ export const KINDS = {
     request: (cfg, key, { system, user }) => ({
       url: `${cfg.baseUrl || KINDS.gemini.base}/models/${encodeURIComponent(cfg.model)}:generateContent`,
       headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-      body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0, maxOutputTokens: cfg.maxTokens || 400, responseMimeType: 'application/json' } },
+      body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0, maxOutputTokens: cfg.maxTokens || 1024 /* thinking tokens count against this */, responseMimeType: 'application/json' } },
     }),
     reply: (j) => j?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '',
   },
