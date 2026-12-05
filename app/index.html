@@ -569,7 +569,22 @@ function ended(m) {
 /** Markets created since v3 collect their creator's half of the swap fee in their own account; anyone can send it to the creator. */
 function feesBlock(m) {
   if (!(LIVE && m.resolver === "program" && m.creator)) return "";
-  return `<p class="note">Created by <span style="font-family:var(--mono)">${esc(m.creator.slice(0, 4))}…${esc(m.creator.slice(-4))}</span>, who earns 1% of each bet. <button class="linkbtn" id="fees">Send the earned fees to the creator</button></p>`;
+  const mine = S.wallet && LIVE.address() === m.creator;
+  return `<p class="note" id="feesline">${mine ? "You opened this market. You earn 1% of each bet." : `Created by <span style="font-family:var(--mono)">${esc(m.creator.slice(0, 4))}…${esc(m.creator.slice(-4))}</span>, who earns 1% of each bet.`} <span id="feesamt"></span></p>`;
+}
+/** "My markets": markets this wallet opened (creator fees waiting, with Collect) and markets where it has a pool. */
+function loadMyMarkets() {
+  LIVE.myMarkets().then((list) => {
+    const box = $("#mm"); if (!box) return;
+    if (!list.length) { box.innerHTML = `<p class="note">You have not opened a market or put a pool into one. <a href="#home">Paste a link</a> to open one; you earn 1% of every bet on it.</p>`; return; }
+    const fees = list.reduce((a, x) => a + x.fees, 0);
+    box.innerHTML = `<div class="stats"><div><b>${list.filter((x) => x.created).length}</b>opened by you</div><div><b>${usd(fees)}</b>creator fees waiting</div><div><b>${list.filter((x) => x.pool !== "0").length}</b>with your pool in it</div></div>` +
+      list.map((x) => { const m = MARKETS[x.id]; return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
+        <div class="meta">${stateChip(m)}${x.created ? `<span>you opened it</span>` : ""}${x.created ? `<span>${x.feesClaimable ? `fees waiting: ${usd(x.fees)}` : "older market: its fees are not paid to the creator"}</span>` : ""}${x.pool !== "0" ? `<span>your pool is in it</span>` : ""}</div>
+        <div class="btnrow">${x.feesClaimable && x.fees > 0 ? `<button data-fees="${m.id}">Collect ${usd(x.fees)}</button>` : ""}${x.pool !== "0" ? `<button class="ghost" data-pool="${m.id}">${m.status === "open" ? "Withdraw my pool" : "Collect from my pool"}</button>` : ""}</div></div>`; }).join("");
+    box.querySelectorAll("[data-fees]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.fees]; runTx({ exec: () => LIVE.claimFees(m), title: "Collect creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Collected. The fees are in your wallet.", links: [{ label: "Back to My bets", href: "#bets" }] }); }));
+    box.querySelectorAll("[data-pool]").forEach((b) => (b.onclick = () => { const m = MARKETS[b.dataset.pool]; runTx({ exec: () => LIVE.withdrawPool(m), title: m.status === "open" ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Done. The USDC is in your wallet.", links: [{ label: "Back to My bets", href: "#bets" }] }); }));
+  }).catch((e) => { const box = $("#mm"); if (box) box.innerHTML = `<p class="note">Could not load your markets: ${esc(e.message)}</p>`; });
 }
 /** "Your pool" for a wallet that put liquidity in: withdraw while open; after the end, collect what pm-AMM allows. */
 function wirePool(m) {
@@ -581,7 +596,13 @@ function wirePool(m) {
     $("#wd").onclick = () => runTx({ exec: () => LIVE.withdrawPool(m), title: open ? "Withdraw your pool" : "Collect from your pool", rows: [["Market", m.claim.slice(0, 32) + "…"]], apply: refreshLive, doneText: "Done. The USDC is in your wallet." });
   }).catch(() => {});
 }
-function wireFees(m) { const b = $("#fees"); if (b) b.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.claimFees(m), title: "Send creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"], ["To", m.creator.slice(0, 4) + "…" + m.creator.slice(-4)]], apply: refreshLive, doneText: "Sent. The fees are in the creator's wallet." }) : openConnect()); }
+function wireFees(m) {
+  if (!$("#feesline")) return;
+  LIVE.feesWaiting(m).then((f) => { const el = $("#feesamt"); if (!el) return; const mine = S.wallet && LIVE.address() === m.creator;
+    if (!(f > 0)) { el.textContent = "No fees waiting yet."; return; }
+    el.innerHTML = `${usd(f)} waiting. <button class="linkbtn" id="fees">${mine ? "Collect it" : "Send it to the creator"}</button>`; wireFeesBtn(m); }).catch(() => {});
+}
+function wireFeesBtn(m) { const b = $("#fees"); if (b) b.onclick = () => (S.wallet ? runTx({ exec: () => LIVE.claimFees(m), title: "Send creator fees", rows: [["Market", m.claim.slice(0, 32) + "…"], ["To", m.creator.slice(0, 4) + "…" + m.creator.slice(-4)]], apply: refreshLive, doneText: "Sent. The fees are in the creator's wallet." }) : openConnect()); }
 const judgeNames = () => "Claude Haiku and Gemini";
 const mins = () => { const c = LIVE && LIVE.programInfo().config; return c ? `${Math.round(c.disputeSecs / 60)}-minute` : "short"; };
 function whoRules(m) {
@@ -690,7 +711,9 @@ function bets() {
   const staked = mine.filter(({ m }) => m.status !== "settled").reduce((a, { b }) => a + (b.stake || 0), 0), owed = ready.reduce((a, { b }) => a + b.payout, 0);
   view.innerHTML = `<h1>My bets</h1><p class="lede">Wallet ${S.wallet.addr} · ${usd(S.wallet.usdc)} test USDC</p>
     <div class="stats"><div><b>${usd(staked)}</b>still in play</div><div><b>${usd(owed)}</b>ready to redeem</div><div><b>${usd(S.wallet.usdc)}</b>test USDC in wallet</div></div>
-    ${mine.length ? group("Ready to redeem", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}`;
+    ${mine.length ? group("Ready to redeem", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}
+    ${LIVE ? `<h2 id="my-markets" style="margin-top:28px">My markets</h2><div id="mm"><p class="note" role="status">Loading the markets you opened or put a pool into…</p></div>` : ""}`;
+  if (LIVE) loadMyMarkets();
   view.querySelectorAll("[data-redeem]").forEach((btn) => (btn.onclick = () => {
     const b = S.bets[+btn.dataset.redeem];
     runTx({ exec: LIVE ? () => LIVE.redeem(MARKETS[b.m]) : null, title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],

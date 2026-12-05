@@ -89,6 +89,10 @@ Requires Rust (stable).
    See: the market opens through Put Up's program with your wallet as creator; the claim text and source are stored on chain; it
    appears on the home page for everyone (the app lists every market the program created).
    Link reading costs a model call, so the reader allows 20 links per address per hour (`TRUST_PROXY=1` behind a proxy).
+4. Creators earn 1% of every bet on markets they opened (pm-AMM's creator half of the 2% fee). Open **My bets** → **My markets**.
+   See: the markets you opened with the fees waiting on each and a **Collect** button, and the markets with your pool in them
+   (**Withdraw my pool** while open; **Collect from my pool** after the end time, when pm-AMM no longer allows a withdrawal).
+   Markets opened before v3 of the program say their fees are not paid to the creator.
 
 ## Resolve through our own program (devnet)
 

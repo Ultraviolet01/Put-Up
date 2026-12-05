@@ -111,6 +111,24 @@ async function withdrawPool(m) {
   if (!sigs.length) throw new Error('You have no pool in this market.');
   return { signature: sigs[sigs.length - 1], signatures: sigs };
 }
+/** Creator fees waiting in a v3 market's own account, in USDC (0 for older markets). */
+async function feesWaiting(m) {
+  const mauth = mauthPda(new PublicKey(m.pda)); if (!m.account.authority.equals(mauth)) return 0;
+  const r = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, mauth, true)).catch(() => null); return r ? Number(r.value.amount) / MICRO : 0;
+}
+/** For the connected wallet: markets it created (with fees waiting) and markets where it has a pool. */
+async function myMarkets() {
+  if (!wallet) return [];
+  const me = wallet.publicKey.toBase58(), out = [];
+  const owners = markets.map((m) => readClient.lpPosition(new PublicKey(m.pda), wallet.publicKey));
+  const lps = owners.length ? await readClient.program.account.lpPosition.fetchMultiple(owners).catch(() => owners.map(() => null)) : [];
+  for (let i = 0; i < markets.length; i++) {
+    const m = markets[i], created = m.creator === me, pool = lps[i] ? lps[i].shares.toString() : '0';
+    if (!created && pool === '0') continue;
+    out.push({ id: m.id, created, pool, fees: created ? await feesWaiting(m) : 0, feesClaimable: created && m.account.authority.equals(mauthPda(new PublicKey(m.pda))) });
+  }
+  return out;
+}
 /** Send a market's creator fees to its creator (anyone can press it). Only for markets with their own authority (v3). */
 async function claimFees(m) {
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
@@ -206,4 +224,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
