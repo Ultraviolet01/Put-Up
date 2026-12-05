@@ -241,7 +241,8 @@ async function positions() {
     for (const [k, side] of [[0, 'YES'], [1, 'NO']]) {
       const mine = hist.filter((h) => h.claimId === m.claimId && h.side === side), tokens = amt(i * 2 + k), spent = mine.reduce((a, h) => a + h.stake, 0);
       const bought = mine.every((h) => h.shares > 0) ? mine.reduce((a, h) => a + h.shares, 0) : 0; // average price paid per share, if every bet here recorded its shares
-      if (tokens > 0 || red[m.claimId] && spent > 0 && (m.result === 'TRUE') === (side === 'YES')) out.push({ m: m.id, side, stake: spent || null, entry: bought > 0 && Math.abs(bought - tokens) <= tokens * 0.02 ? spent / bought : null, payout: tokens, // entry only if this browser recorded (nearly) every share held redeemed: tokens === 0 && !!red[m.claimId] });
+      // entry: shown only if this browser recorded (nearly) every share held, so the price is not mixed with bets placed elsewhere
+      if (tokens > 0 || red[m.claimId] && spent > 0 && (m.result === 'TRUE') === (side === 'YES')) out.push({ m: m.id, side, stake: spent || null, entry: bought > 0 && Math.abs(bought - tokens) <= tokens * 0.02 ? spent / bought : null, payout: tokens, redeemed: tokens === 0 && !!red[m.claimId] });
     }
   });
   return out;
