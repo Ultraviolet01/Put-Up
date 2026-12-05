@@ -172,8 +172,8 @@ test('admin handover: proposed by the admin, accepted by the new key after the t
 });
 
 test('markets made by the deployed v2 program (shared authority) still resolve after the upgrade', async () => {
-  const path = require('path'); const v2idl = require(process.env.PUTUP_V2_IDL || '/tmp/claude-0/s/479520509646/scratchpad/putup-v2-idl.json'); const v2 = new anchor.Program(v2idl, { connection: {} });
-  const svm = h.chain(path.join(__dirname, 'fixtures/putup_v2_devnet.so')); const [admin, runner] = h.fund(svm, 2); const s = { svm, admin, runner, A: h.judge('anthropic'), G: h.judge('google'), A2: h.judge('anthropic'), mint: h.makeMint(svm, admin) };
+  const path = require('path'); const v2idl = require('./legacy/putup_v2_idl.json'); const v2 = new anchor.Program(v2idl, { connection: {} });
+  const svm = h.chain(path.join(__dirname, 'legacy/putup_v2.so')); const [admin, runner] = h.fund(svm, 2); const s = { svm, admin, runner, A: h.judge('anthropic'), G: h.judge('google'), A2: h.judge('anthropic'), mint: h.makeMint(svm, admin) };
   ok(h.send(svm, admin, [await v2.methods.initialize([s.A, s.G, s.A2].map((j) => j.arg), new BN(60), new BN(60), new BN(1e8)).accountsStrict({ admin: admin.publicKey, config: CONFIG, authority: AUTHORITY, systemProgram: h.SystemProgram.programId }).instruction()]));
   const id = 'aaaa1111bbbb2222', marketId = 777; const acc = h.marketAccounts(marketId, s.mint);
   ok(h.send(svm, admin, [await v2.methods.createMarket(new BN(marketId), new BN(h.now(svm) + 600), id, 5000, new BN(5e7), TEXT, SOURCE)

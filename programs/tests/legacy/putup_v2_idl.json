@@ -1,0 +1,1110 @@
+{
+  "address": "BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh",
+  "metadata": {
+    "name": "putup",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Put Up: resolves pm-AMM markets only from judge verdicts checked on chain"
+  },
+  "instructions": [
+    {
+      "name": "apply_judges",
+      "docs": [
+        "Anyone can apply a pending judge list once its timelock has passed."
+      ],
+      "discriminator": [
+        82,
+        251,
+        134,
+        128,
+        104,
+        104,
+        214,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_market",
+      "docs": [
+        "Anyone can create a pm-AMM market whose authority is this program's PDA. The creator pays the",
+        "rent into the PDA first; the PDA then pays pm-AMM and signs as the market's authority.",
+        "The claim text and its source are stored on chain (ClaimText). Judges check off chain that the",
+        "text hashes to `claim_id` (services/resolver/src/claim.js) and refuse to sign if it does not."
+      ],
+      "discriminator": [
+        103,
+        226,
+        97,
+        235,
+        200,
+        188,
+        251,
+        254
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  97,
+                  105,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim_text",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  101,
+                  120,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "yes_mint",
+          "writable": true
+        },
+        {
+          "name": "no_mint",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "yes_metadata",
+          "writable": true
+        },
+        {
+          "name": "no_metadata",
+          "writable": true
+        },
+        {
+          "name": "token_metadata_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "rent"
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": [
+        {
+          "name": "market_id",
+          "type": "u64"
+        },
+        {
+          "name": "end_ts",
+          "type": "i64"
+        },
+        {
+          "name": "claim_id",
+          "type": "string"
+        },
+        {
+          "name": "initial_price_bps",
+          "type": "u16"
+        },
+        {
+          "name": "rent_lamports",
+          "type": "u64"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "dispute",
+      "docs": [
+        "Anyone can object during the window by posting the bond. The claim then needs every judge again."
+      ],
+      "discriminator": [
+        216,
+        92,
+        128,
+        146,
+        202,
+        85,
+        135,
+        73
+      ],
+      "accounts": [
+        {
+          "name": "disputer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  97,
+                  105,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "claim.market",
+                "account": "Claim"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "finalize",
+      "docs": [
+        "Anyone can finalize: after an undisputed window, or after a re-ruling. The PDA signs pm-AMM's",
+        "resolve. The bond goes back to the disputer if the ruling changed, else to the first proposer."
+      ],
+      "discriminator": [
+        171,
+        61,
+        218,
+        56,
+        127,
+        115,
+        12,
+        217
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  97,
+                  105,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "proposer",
+          "writable": true
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "pm_amm_program",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize",
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "judges",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "Judge"
+              }
+            }
+          }
+        },
+        {
+          "name": "timelock_secs",
+          "type": "i64"
+        },
+        {
+          "name": "dispute_secs",
+          "type": "i64"
+        },
+        {
+          "name": "bond_lamports",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "propose_judges",
+      "docs": [
+        "Start a judge-list change. It takes effect only after `timelock_secs`, so anyone can see it coming."
+      ],
+      "discriminator": [
+        183,
+        198,
+        94,
+        88,
+        169,
+        27,
+        131,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "judges",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "Judge"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "propose_ruling",
+      "docs": [
+        "Anyone may submit a ruling. The transaction must carry ed25519 precompile instructions with",
+        "the judges' signatures over the verdict message; this checks they are registered judges."
+      ],
+      "discriminator": [
+        56,
+        240,
+        210,
+        114,
+        13,
+        75,
+        217,
+        248
+      ],
+      "accounts": [
+        {
+          "name": "proposer",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "claim",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  108,
+                  97,
+                  105,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market"
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "source_hash",
+          "type": "string"
+        },
+        {
+          "name": "nonce",
+          "type": "string"
+        },
+        {
+          "name": "answer",
+          "type": "bool"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Claim",
+      "discriminator": [
+        155,
+        70,
+        22,
+        176,
+        123,
+        215,
+        246,
+        102
+      ]
+    },
+    {
+      "name": "ClaimText",
+      "discriminator": [
+        221,
+        101,
+        206,
+        156,
+        252,
+        4,
+        183,
+        124
+      ]
+    },
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Disputed",
+      "discriminator": [
+        186,
+        235,
+        91,
+        209,
+        148,
+        93,
+        152,
+        217
+      ]
+    },
+    {
+      "name": "Finalized",
+      "discriminator": [
+        4,
+        77,
+        242,
+        80,
+        20,
+        152,
+        247,
+        252
+      ]
+    },
+    {
+      "name": "JudgesProposed",
+      "discriminator": [
+        236,
+        206,
+        224,
+        149,
+        209,
+        226,
+        220,
+        125
+      ]
+    },
+    {
+      "name": "RulingProposed",
+      "discriminator": [
+        21,
+        142,
+        103,
+        121,
+        113,
+        18,
+        61,
+        199
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadJudges",
+      "msg": "Need 2 to 6 judges, distinct keys, from at least 2 vendors"
+    },
+    {
+      "code": 6001,
+      "name": "BadSettings",
+      "msg": "Timelock and dispute window must be at least 60 s, bond above 0"
+    },
+    {
+      "code": 6002,
+      "name": "NothingPending",
+      "msg": "No judge change is pending"
+    },
+    {
+      "code": 6003,
+      "name": "Timelocked",
+      "msg": "The judge change is still timelocked"
+    },
+    {
+      "code": 6004,
+      "name": "BadClaimId",
+      "msg": "Claim id must be 16 lowercase hex characters"
+    },
+    {
+      "code": 6005,
+      "name": "BadClaimText",
+      "msg": "Claim text 12 to 280 bytes, source up to 200, end time in the future"
+    },
+    {
+      "code": 6006,
+      "name": "BadVerdictFields",
+      "msg": "Source hash must be sha256:<64 hex>, nonce 16 hex"
+    },
+    {
+      "code": 6007,
+      "name": "MarketNotEnded",
+      "msg": "The market has not reached its end time"
+    },
+    {
+      "code": 6008,
+      "name": "AlreadyResolved",
+      "msg": "The market is already resolved"
+    },
+    {
+      "code": 6009,
+      "name": "NotOurMarket",
+      "msg": "Not a pm-AMM market created by Put Up"
+    },
+    {
+      "code": 6010,
+      "name": "BadSignatureInstruction",
+      "msg": "Bad ed25519 signature instruction"
+    },
+    {
+      "code": 6011,
+      "name": "NotEnoughJudges",
+      "msg": "Not enough matching judge signatures from enough vendors"
+    },
+    {
+      "code": 6012,
+      "name": "NonceReused",
+      "msg": "A re-ruling needs a fresh nonce"
+    },
+    {
+      "code": 6013,
+      "name": "WrongState",
+      "msg": "Wrong claim state for this step"
+    },
+    {
+      "code": 6014,
+      "name": "WindowClosed",
+      "msg": "The dispute window is closed"
+    },
+    {
+      "code": 6015,
+      "name": "WindowOpen",
+      "msg": "The dispute window is still open"
+    },
+    {
+      "code": 6016,
+      "name": "WrongPayee",
+      "msg": "The bond can only go to the claim's proposer or disputer"
+    }
+  ],
+  "types": [
+    {
+      "name": "Claim",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "claim_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "type": {
+              "defined": {
+                "name": "State"
+              }
+            }
+          },
+          {
+            "name": "answer",
+            "type": "bool"
+          },
+          {
+            "name": "first_answer",
+            "type": "bool"
+          },
+          {
+            "name": "first_nonce",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "window_end",
+            "type": "i64"
+          },
+          {
+            "name": "proposer",
+            "type": "pubkey"
+          },
+          {
+            "name": "disputer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ClaimText",
+      "docs": [
+        "The claim as written, stored with the market so nobody has to trust an off-chain copy. Separate from",
+        "Claim so markets created before this account existed keep their layout."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "text",
+            "type": "string"
+          },
+          {
+            "name": "source",
+            "type": "string"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "judges",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Judge"
+                }
+              }
+            }
+          },
+          {
+            "name": "pending",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Judge"
+                }
+              }
+            }
+          },
+          {
+            "name": "pending_at",
+            "type": "i64"
+          },
+          {
+            "name": "timelock_secs",
+            "type": "i64"
+          },
+          {
+            "name": "dispute_secs",
+            "type": "i64"
+          },
+          {
+            "name": "bond_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "authority_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Disputed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "disputer",
+            "type": "pubkey"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Finalized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "answer",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Judge",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "key",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "vendor",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "JudgesProposed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "effective_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RulingProposed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "answer",
+            "type": "bool"
+          },
+          {
+            "name": "judges",
+            "type": "u8"
+          },
+          {
+            "name": "vendors",
+            "type": "u8"
+          },
+          {
+            "name": "disputed",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "State",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Proposed"
+          },
+          {
+            "name": "Disputed"
+          },
+          {
+            "name": "Reruled"
+          },
+          {
+            "name": "Final"
+          }
+        ]
+      }
+    }
+  ]
+}
