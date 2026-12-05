@@ -5,7 +5,7 @@ the market settles when the claim does. Built for the Solana Perps and Predictio
 hackathon (submissions close 8 Dec 2026).
 
 **Status: early.** Built and tested: the pricing math, the resolver service, and a clickable UI
-prototype with mock data. Not built: a market created on devnet, a real front end, any deployment.
+prototype with mock data. Not built: opening a new market from a pasted link, real AI judges, a hosted deployment.
 See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 
 ## Try it
@@ -34,8 +34,14 @@ Requires Rust (stable).
    See: `{"ok":true}`. Judges are read from the `JUDGE_REGISTRY` environment variable.
 
 4. Open the UI prototype: open `app/index.html` in a browser. It has a phone layout (under 760px), a two-column layout (760px and up) and tables (1024px and up); resize the window to see each.
-   See: every screen in `docs/UX.md` with mock data. Open "Prototype controls" at the bottom to
-   trigger failed transactions, a price move, the wrong network, and empty or failed lists.
+   See: with `app/live.bundle.js` next to it, the app runs against Solana **devnet**: the home list is
+   real pm-AMM markets, and connecting a wallet lets you bet and redeem with test USDC. Without the
+   bundle it falls back to mock data and the "Prototype controls" panel.
+
+   To bet you need a wallet on devnet with a little SOL for fees (get it at https://faucet.solana.com)
+   and test USDC (the wallet sheet has a "Get test USDC" button). Phantom, Solflare, or the built-in
+   test wallet (send its address some devnet SOL) all work. Rebuild the bundle after changing
+   `services/chain/src/browser.js`: `cd services/chain && npm install && npm run build:web`.
 
 5. Run the chain tests, then read devnet (no key needed):
    ```bash
@@ -54,10 +60,10 @@ Requires Rust (stable).
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
-| `services/chain` | Link to the pm-AMM program on devnet: market names, settle guard, devnet-only RPC | Read path and guard built, tested. Writes need devnet SOL |
+| `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed and demo scripts | Built. 11 offline tests, plus a full devnet run (`demo-run.json`) |
 | `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
-| `app` | Clickable UI prototype of every screen, mock data, no backend calls | Prototype |
+| `app` | The UI. Mock data by default; live devnet markets, bets and redeem with `live.bundle.js` | Live on devnet for browse, bet, redeem |
 | `docs/DESIGN.md` | Flow, accounts, trust model, build plan | Written |
 | `docs/UX.md` | Screens, rules, edge cases, audit | Written |
 | `docs/HACKATHON.md` | Hackathon rules, links, submission checklist | Written |

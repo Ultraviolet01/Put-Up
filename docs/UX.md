@@ -159,6 +159,21 @@ Checked by script at 760, 800, 1024 and 1440px: two columns on ten routes, table
 1024px and up, nav inline with the current page marked, contents list scrolls and moves focus,
 no sideways scroll, no table cell overflow, and a hover state on market rows.
 
+## Live mode (devnet)
+
+With `app/live.bundle.js` present the same screens run on Solana devnet.
+
+| Screen | Live behaviour |
+|---|---|
+| Home, Market | Markets listed in `services/chain/claims.json`, read from the pm-AMM program in one RPC call. Price and payout come from an exact quote (checked against a real swap: within 0.0002%). |
+| Wallet | Phantom, Solflare or a throwaway test wallet. Shows test USDC and SOL, "Get test USDC", copy address. Warns when the wallet has no SOL for fees. |
+| Bet | Real transaction, 1% slippage limit, explorer link on the Done sheet. A price move fails with a plain message. |
+| My bets | Winning tokens held on chain. The stake is the amount recorded in this browser when the bet was placed, else "unknown". |
+| Settled, Redeem | Result read from the market account. Redeem sends `claim_winnings`. |
+| Not live yet | Opening a market from a pasted link, asking for a ruling, the price chart. These say so on the page. |
+
+Market ids in live mode are the order of `claims.json`: `#market-1` to `#market-4`.
+
 ## Still not designed
 
 - Real wallet adapters (this is a mock sheet)

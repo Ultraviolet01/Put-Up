@@ -208,7 +208,9 @@
 <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 
+<script src="live.bundle.js" onerror="void 0"></script>
 <script>
+const LIVE = window.PutUpChain || null; // present when live.bundle.js is next to this file: real devnet. Absent: mock data.
 // ---- Mock data (no backend yet) -----------------------------------------------
 const J = (name, provider, v, sig) => ({ name, provider, v, sig });
 const MARKETS = {
@@ -230,7 +232,7 @@ const WALLETS = ["Phantom", "Solflare", "Test wallet (devnet)"];
 const SHARE_URL = (id) => "putup.example/market/" + id;
 
 // ---- Pricing, same shape as crates/fpmm -----------------------------------------
-const priceYes = (m) => m.no / (m.yes + m.no);
+const priceYes = (m) => (m.price != null ? m.price : m.no / (m.yes + m.no));
 function quoteBuy(m, side, amount) {
   const mine = side === "YES" ? m.yes : m.no, other = side === "YES" ? m.no : m.yes;
   const newOther = other + amount, newMine = Math.ceil((mine * other) / newOther);
@@ -242,6 +244,7 @@ const $ = (s) => document.querySelector(s);
 const view = $("#view"), dlg = $("#sheet");
 const pct = (x) => Math.round(x * 100);
 const usd = (n) => "$" + n.toFixed(2);
+const stk = (n) => (n == null ? "unknown" : usd(n));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const word = (side) => (side === "YES" ? "TRUE" : "FALSE");
 let timer; function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 3200); }
@@ -299,7 +302,27 @@ dlg.addEventListener("close", () => { clearTimers(); step = ""; });
 const head = (t) => `<h2 id="sheet-title" tabindex="-1" data-focus>${t}</h2>`;
 
 let onWallet = () => route();
+function connectLive(name) {
+  step = "connecting";
+  openSheet(`${head("Connecting…")}<div class="spin" aria-hidden="true"></div><p role="status">Approve the connection in ${esc(name)}.</p><div class="btnrow"><button class="ghost" id="sh-close">Cancel</button></div>`);
+  $("#sh-close").onclick = closeSheet;
+  LIVE.connect(name).then(async (w) => {
+    if (step !== "connecting") return;
+    S.wallet = { name, addr: w.short, full: w.address, usdc: 0, sol: 0, burner: w.burner }; await refreshLive(); if (step !== "connecting") return;
+    closeSheet(); renderHeader(); onWallet();
+    toast(S.wallet.sol < 0.01 ? "Connected, but this wallet has no devnet SOL for fees. Get some at faucet.solana.com." : `Connected. ${S.wallet.usdc.toFixed(2)} test USDC, ${S.wallet.sol.toFixed(2)} SOL.`);
+  }).catch((e) => { if (step !== "connecting") return; step = "failed"; openSheet(`${head("Couldn't connect")}<p role="status">${esc(LIVE.isRejected(e) ? "You cancelled in the wallet." : friendly(e))}</p><div class="btnrow"><button id="sh-close">Close</button></div>`); $("#sh-close").onclick = closeSheet; });
+}
 function openConnect() {
+  if (LIVE) {
+    step = "connect";
+    openSheet(`${head("Connect a wallet")}<p class="note" style="margin-top:0">You only need a wallet to bet or redeem. Browsing is free. Set your wallet to <b>devnet</b>: this app only uses test money.</p>
+      ${LIVE.wallets().map((w, i) => `<button class="ghost block" data-w="${i}" ${w.available ? "" : "disabled"}>${esc(w.name)}${w.available ? "" : " (not installed)"}</button>`).join("")}
+      <div class="btnrow"><button class="linkbtn" id="sh-close">Not now</button></div>`);
+    $("#sh-close").onclick = closeSheet; const list = LIVE.wallets();
+    dlg.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => connectLive(list[+b.dataset.w].name)));
+    return;
+  }
   step = "connect";
   openSheet(`${head("Connect a wallet")}<p class="note" style="margin-top:0">You only need a wallet to bet or redeem. Browsing is free.</p>
     ${WALLETS.map((w, i) => `<button class="ghost block" data-i="${i}">${w}</button>`).join("")}
@@ -314,6 +337,17 @@ function openConnect() {
 }
 function openWallet() {
   step = "wallet";
+  if (LIVE) {
+    openSheet(`${head("Your wallet")}<table class="sum"><tr><td>Wallet</td><td>${esc(S.wallet.name)}</td></tr><tr><td>Address</td><td>${esc(S.wallet.full)}</td></tr><tr><td>Test USDC</td><td>${usd(S.wallet.usdc)}</td></tr><tr><td>SOL (fees)</td><td>${S.wallet.sol.toFixed(3)}</td></tr><tr><td>Network</td><td>devnet</td></tr></table>
+      <p class="note" id="w-msg" role="status">${S.wallet.sol < 0.01 ? "This wallet has no SOL, so it can't pay network fees. Send devnet SOL to the address above, from faucet.solana.com." : ""}</p>
+      <div class="btnrow"><button class="ghost" id="sh-usdc">Get test USDC</button><button class="ghost" id="sh-copy">Copy address</button></div>
+      <div class="btnrow"><button class="ghost" id="sh-disc">Disconnect</button><button id="sh-close">Close</button></div>`);
+    $("#sh-close").onclick = closeSheet;
+    $("#sh-copy").onclick = async () => { try { await navigator.clipboard.writeText(S.wallet.full); $("#w-msg").textContent = "Address copied."; } catch { $("#w-msg").textContent = "Couldn't copy. Select the address above."; } };
+    $("#sh-usdc").onclick = async () => { $("#w-msg").textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); renderHeader(); $("#w-msg").textContent = "Done. 1,000 test USDC sent."; } catch (e) { $("#w-msg").textContent = friendly(e); } };
+    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; closeSheet(); renderHeader(); onWallet(); toast("Wallet disconnected."); };
+    return;
+  }
   openSheet(`${head("Your wallet")}<table class="sum"><tr><td>Wallet</td><td>${esc(S.wallet.name)}</td></tr><tr><td>Address</td><td>${S.wallet.addr}</td></tr><tr><td>Balance</td><td>${usd(S.wallet.usdc)} test USDC</td></tr><tr><td>Network</td><td>${S.wrong ? "mainnet (wrong)" : "devnet"}</td></tr></table>
     <div class="btnrow"><button class="ghost" id="sh-disc">Disconnect</button><button id="sh-close">Close</button></div>`);
   $("#sh-close").onclick = closeSheet;
@@ -333,11 +367,12 @@ function runTx(o) {
     openSheet(`${head("Not sent")}<p role="status">${esc(msg)}</p><p class="note">Your money did not move.</p><div class="btnrow"><button id="sh-retry">Try again</button><button class="ghost" id="sh-close">Close</button></div>`);
     $("#sh-retry").onclick = start; $("#sh-close").onclick = closeSheet;
   };
-  const done = () => {
-    step = "done"; o.apply(); renderHeader(); route();
-    openSheet(`${head("Done")}<p role="status">${esc(o.doneText)}</p><p class="note">Transaction 4kP2…9aXq on devnet. The real app links this to an explorer.</p>
+  const done = (sig) => {
+    step = "done"; const applied = o.apply(); if (!applied || !applied.then) { renderHeader(); route(); }
+    openSheet(`${head("Done")}<p role="status">${esc(o.doneText)}</p><p class="note">${sig ? `<a href="${LIVE.explorer(sig)}" target="_blank" rel="noopener">View the transaction on Solana Explorer</a>` : "Transaction 4kP2…9aXq on devnet. The real app links this to an explorer."}</p>
       <div class="btnrow">${(o.links || []).map((l) => `<a class="btn" href="${l.href}">${esc(l.label)}</a>`).join("")}<button class="ghost" id="sh-close">Close</button></div>`);
     $("#sh-close").onclick = closeSheet; dlg.querySelectorAll("a.btn").forEach((a) => (a.onclick = closeSheet));
+    if (applied && applied.then) applied.then(() => { renderHeader(); route(); }).catch((e) => console.error(e));
   };
   const pend = () => {
     step = "pending";
@@ -348,6 +383,7 @@ function runTx(o) {
     step = "signing";
     openSheet(`${head("Confirm in your wallet")}<div class="spin" aria-hidden="true"></div><p role="status">${esc(o.title)}</p>${rows}<div class="btnrow"><button class="ghost" id="sh-close">Cancel</button></div>`);
     $("#sh-close").onclick = closeSheet;
+    if (o.exec) { o.exec().then((r) => { if (step === "signing") done(r.signature); }).catch((e) => { if (step === "signing") fail(LIVE.isRejected(e) ? "You cancelled in your wallet." : friendly(e)); }); return; }
     later(() => { if (S.next === "rejected") { reset(); return fail("You cancelled in your wallet."); } pend(); }, 1100);
   };
   const start = () => {
@@ -379,7 +415,7 @@ function home() {
       <ol class="steps"><li>Paste a claim you doubt.</li><li>Pick TRUE or FALSE. The price is the crowd's odds.</li><li>After the date, judges from different companies settle it.</li><li>Winners redeem $1 for every share.</li></ol></aside></div>
     <div class="label">Betting now</div>${list}`;
   $("#paste").onsubmit = (e) => { e.preventDefault(); draftInput = $("#src").value.trim(); location.hash = "#check"; };
-  const r = $("#retry"); if (r) r.onclick = () => { S.list = "ok"; $("#p-list").value = "ok"; home(); };
+  const r = $("#retry"); if (r) r.onclick = () => { if (LIVE) { S.list = "loading"; home(); refreshLive().then(() => { S.list = "ok"; route(); }).catch(() => { S.list = "error"; route(); }); return; } S.list = "ok"; $("#p-list").value = "ok"; home(); };
 }
 
 function checkable(t) {
@@ -415,7 +451,8 @@ function draft(q) {
   const check = () => { const msg = checkable($("#claim").value); $("#warn").textContent = msg; $("#open").disabled = !!msg; };
   $("#claim").oninput = check; check();
   const rl = $("#retry-link"); if (rl) rl.onclick = () => { S.draft = "ok"; $("#p-draft").value = "ok"; draft(q); };
-  $("#open").onclick = () => { if (mode === "routed") return toast("Mock: this opens the Kalshi market in a new tab."); location.hash = "#market-1"; toast("Mock: opened market 1"); };
+  if (LIVE) $("#open").insertAdjacentHTML("beforebegin", `<p class="note">Opening new markets from the app is not live yet. The markets on the home page were created on devnet by the Put Up team wallet.</p>`);
+  $("#open").onclick = () => { if (LIVE) return toast("Opening new markets from the app is not live yet."); if (mode === "routed") return toast("Mock: this opens the Kalshi market in a new tab."); location.hash = "#market-1"; toast("Mock: opened market 1"); };
 }
 
 function market(m) {
@@ -428,9 +465,9 @@ function market(m) {
   const y = pct(priceYes(m));
   view.innerHTML = `<div class="cols"><div class="col-a">${back}
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>
-    <div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>
+    ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
-    <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr><tr><td>Traded so far</td><td>${usd(m.vol || 0)} by ${m.traders || 0} people</td></tr><tr><td>Fee</td><td>1% of each bet</td></tr><tr><td>Who rules</td><td>3 AI judges, 2 matching from different providers</td></tr></table>
+    <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>3 AI judges, 2 matching from different providers</td></tr></table>
     <div class="btnrow"><a class="btn ghost" href="#share-${m.id}">Share this claim</a></div>
     <p class="note">When the date passes, anyone can ask for a ruling. Three judges read the source and answer. <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
@@ -449,7 +486,10 @@ function market(m) {
     view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
     const bet = $("#bet"), w = word(side);
     if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; return; }
-    const fee = Math.round(stake * 0.01 * 100) / 100, shares = quoteBuy(m, side, stake - fee), avg = stake / shares;
+    let fee, shares;
+    if (LIVE) { try { const lq = LIVE.quote(m, side, stake); fee = lq.fee; shares = lq.shares; } catch (e) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Betting closed"; return; } }
+    else { fee = Math.round(stake * 0.01 * 100) / 100; shares = quoteBuy(m, side, stake - fee); }
+    const avg = shares > 0 ? stake / shares : 0;
     quote = { shares, avg, fee };
     $("#sum").innerHTML = `<tr><td>You put up</td><td>${usd(stake)}</td></tr><tr><td>Fee</td><td>${usd(fee)}</td></tr><tr><td>Average price</td><td>${Math.round(avg * 100)}¢</td></tr>
       <tr><td>Pays out if ${w.toLowerCase()}</td><td>${usd(shares)}</td></tr><tr><td>Profit if ${w.toLowerCase()}</td><td>${usd(shares - stake)}</td></tr>`;
@@ -467,9 +507,9 @@ function market(m) {
   $("#bet").onclick = () => {
     if (!S.wallet) return openConnect();
     const w = word(side), moveTo = Math.min(99, Math.round(quote.avg * 100) + 3), newPay = quote.shares * (quote.avg / (moveTo / 100));
-    runTx({ title: `Put up ${usd(stake)} on ${w}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You put up", usd(stake)], ["Pays out if " + w.toLowerCase(), usd(quote.shares)]],
+    runTx({ exec: LIVE ? () => LIVE.buy(m, side, stake) : null, title: `Put up ${usd(stake)} on ${w}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You put up", usd(stake)], ["Pays out if " + w.toLowerCase(), usd(quote.shares)]],
       moved: { from: [`${Math.round(quote.avg * 100)}¢`, usd(quote.shares)], to: [`${moveTo}¢`, usd(newPay)] },
-      apply: () => { S.wallet.usdc -= stake; S.bets.push({ m: m.id, side, stake, payout: S.next === "moved" ? newPay : quote.shares, redeemed: false }); },
+      apply: LIVE ? refreshLive : () => { S.wallet.usdc -= stake; S.bets.push({ m: m.id, side, stake, payout: S.next === "moved" ? newPay : quote.shares, redeemed: false }); },
       doneText: `You put up ${usd(stake)} on ${w}. It pays ${usd(quote.shares)} if it is ${w.toLowerCase()}.`, links: [{ label: "See my bets", href: "#bets" }, { label: "Share this claim", href: "#share-" + m.id }] });
   };
   $("#burner").onclick = () => (S.wallet ? toast("Payout = shares you hold × $1, after the fee.") : openConnect());
@@ -479,13 +519,13 @@ function market(m) {
 function ended(m) {
   onWallet = route; view.className = "wide";
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>was due ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div></div>
-    <div class="col-b"><div class="frozen" style="margin-top:12px"><b>Betting is closed.</b> The settle date has passed and nobody has asked for a ruling yet. Anyone can.<br><a class="btn" href="#challenge-${m.id}" style="margin-top:8px">Ask for a ruling</a></div>
+    <div class="col-b"><div class="frozen" style="margin-top:12px"><b>Betting is closed.</b> The settle date has passed and nobody has asked for a ruling yet. Anyone can.${LIVE ? "" : `<br><a class="btn" href="#challenge-${m.id}" style="margin-top:8px">Ask for a ruling</a>`}</div>${LIVE ? `<p class="note">Asking for a ruling is not live in this devnet build yet.</p>` : ""}
     <p class="note">Asking means putting up a bond, naming what you say happened, and linking the page that shows it. Three judges then read that page.</p></div></div>`;
 }
 
 function positionBlock(m) {
   const bet = myBet(m);
-  return `<div class="label">Your position</div>` + (S.wallet ? (bet ? `<table class="sum"><tr><td>Staked</td><td>${usd(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Pays if ${word(bet.side).toLowerCase()}</td><td>${usd(bet.payout)}</td></tr></table>`
+  return `<div class="label">Your position</div>` + (S.wallet ? (bet ? `<table class="sum"><tr><td>Staked</td><td>${stk(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Pays if ${word(bet.side).toLowerCase()}</td><td>${usd(bet.payout)}</td></tr></table>`
     : `<p class="note" style="margin-top:0">You have no bet on this one.</p>`) : connectPrompt("Connect your wallet to see your position."));
 }
 function resolving(m) {
@@ -514,24 +554,25 @@ function settled(m) {
   let money = "";
   if (!S.wallet) money = connectPrompt("Connect your wallet to see whether you had a bet and to redeem it.");
   else if (!bet) money = `<p class="note">You have no bet on this one.</p>`;
-  else money = `<table class="sum"><tr><td>Your stake</td><td>${usd(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Payout</td><td>${won ? usd(bet.payout) : "$0.00"}</td></tr></table>
+  else money = `<table class="sum"><tr><td>Your stake</td><td>${stk(bet.stake)} on ${word(bet.side)}</td></tr><tr><td>Payout</td><td>${won ? usd(bet.payout) : "$0.00"}</td></tr></table>
       ${won ? (bet.redeemed ? `<button class="block" disabled>Redeemed</button>` : `<button class="block" id="redeem">Redeem ${usd(bet.payout)}</button>`) : `<p class="note">The other side was right. There is nothing to redeem.</p>`}`;
   const how = m.via === "kalshi" ? `<p class="note">Settled from the linked Kalshi market, so no Put Up judges were needed.</p>`
-    : `<p class="note">Ruled by three judges: ${m.judges.filter((j) => j.v === m.result).length} said ${m.result}. Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>.</p>${judgesBlock(m)}`;
+    : m.judges ? `<p class="note">Ruled by ${m.judges.length} judges: ${m.judges.filter((j) => j.v === m.result).length} said ${m.result}. Source fingerprint <span style="font-family:var(--mono)">${esc(m.srcHash)}</span>.</p>${judgesBlock(m)}${LIVE ? `<p class="note">Resolved on chain by Put Up's settler key after this ruling. The judges in this demo are local test keys, not AI models.</p>` : ""}`
+    : `<p class="note">Resolved on chain.</p>`;
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${stateChip(m)}<span>${esc(m.source)}</span></div></div>
     <div class="label">Result</div><div class="result ${t ? "t" : "f"}">${t ? "▲ TRUE" : "▼ FALSE"}</div>${money}</div>
     <div class="col-b"><div style="margin-top:14px">${how}</div></div></div>`;
   wireConnectInline();
   const r = $("#redeem");
-  if (r) r.onclick = () => runTx({ title: `Redeem ${usd(bet.payout)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You receive", usd(bet.payout)]],
-    apply: () => { S.wallet.usdc += bet.payout; bet.redeemed = true; }, doneText: `${usd(bet.payout)} is back in your wallet.`, links: [{ label: "See my bets", href: "#bets" }] });
+  if (r) r.onclick = () => runTx({ exec: LIVE ? () => LIVE.redeem(m) : null, title: `Redeem ${usd(bet.payout)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You receive", usd(bet.payout)]],
+    apply: LIVE ? refreshLive : () => { S.wallet.usdc += bet.payout; bet.redeemed = true; }, doneText: `${usd(bet.payout)} is back in your wallet.`, links: [{ label: "See my bets", href: "#bets" }] });
 }
 
 function judge(m, i) {
   onWallet = route; view.className = "wide";
   const j = m && m.judges && m.judges[i];
   if (!j || !j.v) return notFound("That judge has not answered yet.");
-  const msg = `putup:v1|${m.id}|${m.srcHash}|n1|${j.v}`;
+  const msg = `putup:v1|${m.claimId || m.id}|${m.srcHash}|n1|${j.v}`;
   view.innerHTML = `<div class="cols"><div class="col-a">${backTo("#market-" + m.id, "market")}<h1>${esc(j.name)}</h1>
     <p class="lede"><span class="chip">${esc(j.provider)}</span> answered <b style="color:var(--${j.v === "TRUE" ? "yes" : "no"}-fg)">${j.v}</b> on “${esc(m.claim)}”</p>
     <div class="label">What was signed</div><code class="msg">${esc(msg)}</code>
@@ -552,22 +593,23 @@ function bets() {
   const card = ({ b, m }) => {
     const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
     return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
-      <div class="meta">${res}<span>${usd(b.stake)} on ${word(b.side)}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span></div>
+      <div class="meta">${res}<span>${stk(b.stake)} on ${word(b.side)}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span></div>
       ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Redeem ${usd(b.payout)}</button>` : ""}</div>`;
   };
   const group = (t, list) => (list.length ? `<div class="label">${t}</div><div class="rows bt"><div class="head" aria-hidden="true"><span>Claim</span><span>Status</span><span>Your bet</span><span>Pays</span><span></span></div>${list.map(card).join("")}</div>` : "");
-  const staked = mine.filter(({ m }) => m.status !== "settled").reduce((a, { b }) => a + b.stake, 0), owed = ready.reduce((a, { b }) => a + b.payout, 0);
+  const staked = mine.filter(({ m }) => m.status !== "settled").reduce((a, { b }) => a + (b.stake || 0), 0), owed = ready.reduce((a, { b }) => a + b.payout, 0);
   view.innerHTML = `<h1>My bets</h1><p class="lede">Wallet ${S.wallet.addr} · ${usd(S.wallet.usdc)} test USDC</p>
     <div class="stats"><div><b>${usd(staked)}</b>still in play</div><div><b>${usd(owed)}</b>ready to redeem</div><div><b>${usd(S.wallet.usdc)}</b>test USDC in wallet</div></div>
     ${mine.length ? group("Ready to redeem", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}`;
   view.querySelectorAll("[data-redeem]").forEach((btn) => (btn.onclick = () => {
     const b = S.bets[+btn.dataset.redeem];
-    runTx({ title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
-      apply: () => { S.wallet.usdc += b.payout; b.redeemed = true; }, doneText: `${usd(b.payout)} is back in your wallet.`, links: [] });
+    runTx({ exec: LIVE ? () => LIVE.redeem(MARKETS[b.m]) : null, title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
+      apply: LIVE ? refreshLive : () => { S.wallet.usdc += b.payout; b.redeemed = true; }, doneText: `${usd(b.payout)} is back in your wallet.`, links: [] });
   }));
 }
 
 function challenge(m) {
+  if (LIVE) return notFound("Asking for a ruling is not live in this devnet build yet.");
   if (!m || (m.status !== "ended" && m.status !== "disputed")) return notFound("There is nothing to challenge here.");
   onWallet = route; view.className = "wide";
   const min = m.status === "disputed" ? m.minBond : 1;
@@ -630,7 +672,7 @@ function how() {
   onWallet = route; view.className = "wide";
   const secs = [["how-steps", "In five steps"], ["how-who", "Who decides"], ["how-wrong", "What can go wrong"], ["how-money", "Money"], ["how-credit", "Ideas we borrowed"]];
   view.innerHTML = `${back}<h1>How Put Up works</h1>
-    <div class="frozen"><b>This is a prototype.</b> It shows the planned product. Nothing here is connected to Solana yet, and all money is test money.</div>
+    ${LIVE ? `<div class="frozen"><b>This is a devnet demo.</b> Markets, bets and payouts are real Solana devnet transactions with test USDC. The judges in this demo are local test keys, not AI models yet.</div>` : `<div class="frozen"><b>This is a prototype.</b> It shows the planned product. Nothing here is connected to Solana yet, and all money is test money.</div>`}
     <div class="howgrid"><nav class="toc" aria-label="On this page"><div class="label" style="margin-top:14px">On this page</div><ol>${secs.map(([id, t]) => `<li><button type="button" data-t="${id}">${t}</button></li>`).join("")}</ol></nav>
     <div class="prose">
     <h2 id="how-steps" tabindex="-1">In five steps</h2>
@@ -654,7 +696,7 @@ function how() {
     </ul>
     <h2 id="how-money" tabindex="-1">Money</h2>
     <ul class="plain">
-      <li>You pay in USDC. A 1% fee comes off each bet and the amount is shown before you sign.</li>
+      <li>You pay in USDC. A ${LIVE ? 2 : 1}% fee comes off each bet and the amount is shown before you sign.</li>
       <li>A challenge needs a bond. The side the judges rule against loses it to the other side.</li>
       <li>Your payout is shown before you commit, after the fee.</li>
     </ul>
@@ -664,12 +706,27 @@ function how() {
   view.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { const h = document.getElementById(b.dataset.t); h.scrollIntoView(); h.focus({ preventScroll: true }); }));
 }
 
+// ---- Live data (devnet) -----------------------------------------------------------
+let ready = !LIVE;
+async function refreshLive() {
+  const ms = await LIVE.loadMarkets();
+  Object.keys(MARKETS).forEach((k) => delete MARKETS[k]); ms.forEach((m) => (MARKETS[m.id] = m));
+  if (S.wallet) { const b = await LIVE.balances(); S.wallet.usdc = b.usdc; S.wallet.sol = b.sol; S.bets = await LIVE.positions(); } else S.bets = [];
+  ready = true;
+}
+const friendly = (e) => { const t = String((e && e.message) || e);
+  if (/6007|Slippage/i.test(t)) return "The price moved before it went through. Try again.";
+  if (/insufficient|debit an account|0x1\b/i.test(t)) return "Not enough SOL for network fees, or not enough test USDC. Get devnet SOL at faucet.solana.com.";
+  if (/blockhash/i.test(t)) return "The network was too slow. Try again.";
+  return t.slice(0, 160); };
+
 // ---- Router ---------------------------------------------------------------------
 let draftInput = ""; // what was pasted on the home screen; kept in the page, not in the URL
 function route() {
   const name = location.hash.slice(1) || "home";
   const mm = name.match(/^market-(\d+)$/), cc = name.match(/^challenge-(\d+)$/), sh = name.match(/^share-(\d+)$/), jj = name.match(/^judge-(\d+)-(\d+)$/);
   let title = "Put money on a claim";
+  if (!ready && !["home", "how", "check"].includes(name)) { onWallet = route; view.className = "wide"; view.innerHTML = `<div aria-busy="true" aria-label="Loading markets"><div class="skel"></div><div class="skel"></div></div>`; document.title = "Loading · Put Up"; return; }
   if (name === "home") home();
   else if (name === "check") { draft(draftInput); title = "Check the claim"; }
   else if (name === "how") { how(); title = "How it works"; }
@@ -690,6 +747,18 @@ $("#p-list").onchange = (e) => { S.list = e.target.value; if ((location.hash.sli
 $("#p-draft").onchange = (e) => { S.draft = e.target.value; if (location.hash === "#check") route(); };
 addEventListener("hashchange", () => { if (dlg.open) closeSheet(); route(); });
 renderHeader(); route();
+if (LIVE) {
+  document.querySelector("details.proto").hidden = true; S.list = "loading"; home_if_current();
+  (async () => {
+    try {
+      const w = await LIVE.reconnect(); // the wallet used last time, without a prompt
+      if (w) S.wallet = { name: w.name, addr: w.short, full: w.address, usdc: 0, sol: 0, burner: w.burner };
+      await refreshLive(); S.list = "ok";
+    } catch (e) { console.error(e); S.list = "error"; ready = true; }
+    renderHeader(); route();
+  })();
+}
+function home_if_current() { if ((location.hash.slice(1) || "home") === "home") route(); }
 </script>
 </body>
 </html>
