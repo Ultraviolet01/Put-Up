@@ -1,0 +1,25 @@
+[package]
+name = "putup"
+version = "0.1.0"
+edition = "2021"
+description = "Put Up: resolves pm-AMM markets only from judge verdicts checked on chain"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "putup"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build"]
+
+[dependencies]
+anchor-lang = "1.2.2"
+solana-instructions-sysvar = "3.0.1"
+
+[dev-dependencies]
+ed25519-dalek = "2"

@@ -1,0 +1,71 @@
+{
+  "claim": "On September 17, 2026, the Federal Reserve raised the target federal funds rate by 25 basis points to a range of 3.75 to 4.00 percent.",
+  "claimId": "77dad17a740775db",
+  "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/openmarket.htm",
+  "program": "BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh",
+  "marketAuthority": "7w39YSm3goY1rrVurygt64XWAV95nFF7GYGWNLUPA1Xg",
+  "network": "devnet",
+  "txs": {
+    "createMarket": {
+      "signature": "5uh2dJsMcmtbE2fYDrnQX8VYMG7YQMbrSPRd4j19ZujFLm5qrhCAzL44sTHrtiMhk9Ps3y6S7wDNJsWxxcPZmBD",
+      "explorer": "https://explorer.solana.com/tx/5uh2dJsMcmtbE2fYDrnQX8VYMG7YQMbrSPRd4j19ZujFLm5qrhCAzL44sTHrtiMhk9Ps3y6S7wDNJsWxxcPZmBD?cluster=devnet"
+    },
+    "addLiquidity": {
+      "signature": "4nGftHvYBEj4M7cnAaX8HWYnSESyD7C4LLY6aYqKibrF4wiJUZmx49pi9ZZPBiT8fbF1LUYcZoUFQsXqFAy91ij8",
+      "explorer": "https://explorer.solana.com/tx/4nGftHvYBEj4M7cnAaX8HWYnSESyD7C4LLY6aYqKibrF4wiJUZmx49pi9ZZPBiT8fbF1LUYcZoUFQsXqFAy91ij8?cluster=devnet"
+    },
+    "bet": {
+      "signature": "516tEiVUuaNQAfh5aLKzHhC7mNCy1VsixRzD1CCVRAjqJVFCemWtXM1CMBCwbLizzxCDFTfbMqTYcqNFeHW8Xjnk",
+      "explorer": "https://explorer.solana.com/tx/516tEiVUuaNQAfh5aLKzHhC7mNCy1VsixRzD1CCVRAjqJVFCemWtXM1CMBCwbLizzxCDFTfbMqTYcqNFeHW8Xjnk?cluster=devnet"
+    },
+    "proposeRuling": {
+      "signature": "2xdCF3vjPCyG8vNMQbAeHvoCRTx8a24bKbDzhSp3dfSJXkEZQHQmPYXMGfLmFJJxU676yXYphsyVzkC1Z7HLgGPc",
+      "explorer": "https://explorer.solana.com/tx/2xdCF3vjPCyG8vNMQbAeHvoCRTx8a24bKbDzhSp3dfSJXkEZQHQmPYXMGfLmFJJxU676yXYphsyVzkC1Z7HLgGPc?cluster=devnet"
+    },
+    "finalize": {
+      "signature": "5zfsDvTV617A51duu8EUaukA15g9TS7E1NHNYtyEs3b3HUjdXKHdaL4KxFxBRNT5EUPHgn7rvVChmLaevzo9Z2Di",
+      "explorer": "https://explorer.solana.com/tx/5zfsDvTV617A51duu8EUaukA15g9TS7E1NHNYtyEs3b3HUjdXKHdaL4KxFxBRNT5EUPHgn7rvVChmLaevzo9Z2Di?cluster=devnet"
+    },
+    "claimWinnings": {
+      "signature": "3hKR6xajx3eWtpoqHmCS8CihY6Y6fPZw4cmr13PwQPsKBdfZpAgUdmVGmzkvhm6bNtbvaKDRrEP8GZM8XKawYMHz",
+      "explorer": "https://explorer.solana.com/tx/3hKR6xajx3eWtpoqHmCS8CihY6Y6fPZw4cmr13PwQPsKBdfZpAgUdmVGmzkvhm6bNtbvaKDRrEP8GZM8XKawYMHz?cluster=devnet"
+    }
+  },
+  "marketPda": "3SAAe6fmLFNE3Pg8ePsQ9davBiLk7STd6ntFDRuYRQg7",
+  "onChainAuthority": "7w39YSm3goY1rrVurygt64XWAV95nFF7GYGWNLUPA1Xg",
+  "ruling": {
+    "status": "settled",
+    "ruling": "TRUE",
+    "sourceHash": "sha256:e7349296deae9db862dc98a57fcc56a7a24cd793a63699b2b9d689579faa6fe9",
+    "nonce": "2db3d24e2129b4dc",
+    "judges": [
+      {
+        "judgeId": "judge-a",
+        "provider": "Anthropic",
+        "model": "claude-haiku-5-5",
+        "answer": "TRUE",
+        "reason": "The page's 2026 table lists September 17 with an increase of 25 basis points and a new level of 3.75-4.00, which matches the claim.",
+        "signature": "Z3pWjXEzrVNhEhkMYitNyPTvFzNfk518nZ0zHyivvALIC0YBKE2bspWD7IHSGJ1r-WBFEs7SufiwEsK1v6gnAQ",
+        "publicKey": "vw1A0VtDRcZmN15PrXuQp1GzwfSd7YxIk0sqnZICsTI"
+      },
+      {
+        "judgeId": "judge-c",
+        "provider": "Google",
+        "model": "gemini-3.5-flash-lite",
+        "answer": "TRUE",
+        "reason": "The page text confirms that on September 17, 2026, the Federal Reserve increased the target federal funds rate by 25 basis points to a level of 3.75-4.00 percent.",
+        "signature": "4sBE4ygB-QW6KtihNoi97biSi_grwGzRRq_bZF1oiCcCBrNNHrIGumyho99X0Xvi9QGGFx6QFtm96gOb-Y68Bw",
+        "publicKey": "YIgSJwzDFVCCdsyrLFqofH1IcrLaKjcxA_Y_s7p9OJs"
+      }
+    ]
+  },
+  "final": {
+    "pda": "3SAAe6fmLFNE3Pg8ePsQ9davBiLk7STd6ntFDRuYRQg7",
+    "name": "putup:77dad17a740775db",
+    "claimId": "77dad17a740775db",
+    "authority": "7w39YSm3goY1rrVurygt64XWAV95nFF7GYGWNLUPA1Xg",
+    "endTs": 1796498673,
+    "state": "settled",
+    "result": "TRUE"
+  }
+}

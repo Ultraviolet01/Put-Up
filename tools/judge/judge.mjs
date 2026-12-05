@@ -39,7 +39,7 @@ await check(5, 'real-model ruling matches the chain (live-run.json)', () => {
 await check(6, 'recorded devnet transactions exist and succeeded', async () => {
   const { Connection } = require('@solana/web3.js'); const c = new Connection('https://api.devnet.solana.com', 'confirmed');
   const sigs = [];
-  for (const f of ['live-run.json', 'demo-run.json']) { const j = JSON.parse(readFileSync(at('services/chain', f), 'utf8')); for (const [k, v] of Object.entries(j.txs)) sigs.push([`${f}:${k}`, v.signature]); }
+  for (const f of ['live-run.json', 'demo-run.json', 'program-run.json'].filter((x) => existsSync(at('services/chain', x)))) { const j = JSON.parse(readFileSync(at('services/chain', f), 'utf8')); for (const [k, v] of Object.entries(j.txs)) sigs.push([`${f}:${k}`, v.signature]); }
   const pe = JSON.parse(readFileSync(at('services/chain/post-end-swap.json'), 'utf8')); sigs.push(['post-end-swap:create', pe.createTx], ['post-end-swap:swap before end', pe.swapBeforeEnd.signature]);
   const st = (await c.getSignatureStatuses(sigs.map((s) => s[1]), { searchTransactionHistory: true })).value;
   const bad = sigs.filter((s, i) => !st[i] || st[i].err); return [bad.length ? 'FAIL' : 'PASS', bad.length ? 'missing or failed: ' + bad.map((b) => b[0]).join(', ') : `${sigs.length} of ${sigs.length} found, none failed`];
@@ -62,12 +62,37 @@ await check(8, 'judge accuracy numbers (code-computed truth)', async () => {
   const same = right === e.summary.ruling.right && wrong === e.summary.ruling.wrong && none === e.summary.ruling.noAnswer;
   return [!mismatch.length && same ? 'PASS' : 'FAIL', `${e.cases.length} claims, ${mismatch.length} truth labels differ from a fresh parse of the page${unseen.length ? `, ${unseen.length} no longer on it` : ''}; recomputed rulings ${right} right, ${wrong} wrong, ${none} none (file says ${e.summary.ruling.right}/${e.summary.ruling.wrong}/${e.summary.ruling.noAnswer})`];
 });
-// 9. Known limit, measured: who can resolve Put Up's markets.
+// 9. Who can resolve a Put Up market: the program-resolved run if there is one, else the older wallet-resolved one.
 await check(9, 'who can resolve a Put Up market', async () => {
-  const { PublicKey } = require('@solana/web3.js'); const { readClient } = require('./src/chain.cjs'); const run_ = JSON.parse(readFileSync(at('services/chain/live-run.json'), 'utf8'));
-  const m = await readClient().fetchMarket(new PublicKey(run_.marketPda)); const a = m.authority.toBase58();
-  const pda = !PublicKey.isOnCurve(m.authority.toBytes());
-  return [pda ? 'PASS' : 'LIMIT', pda ? `resolved by program address ${a}` : `one wallet key resolves (${a}); the chain does not check the judges' signatures. Fix in progress: programs/putup`];
+  const { PublicKey } = require('@solana/web3.js'); const { readClient } = require('./src/chain.cjs');
+  const f = existsSync(at('services/chain/program-run.json')) ? 'program-run.json' : 'live-run.json'; const r = JSON.parse(readFileSync(at('services/chain', f), 'utf8'));
+  const m = await readClient().fetchMarket(new PublicKey(r.marketPda)); const a = m.authority;
+  if (PublicKey.isOnCurve(a.toBytes())) return ['LIMIT', `${f}: one wallet key resolves (${a.toBase58()}); the chain does not check the judges`];
+  const P = require(at('services/chain/src/putup.cjs'));
+  return [a.equals(P.AUTHORITY) ? 'PASS' : 'FAIL', `${f}: market ${r.marketPda} has authority ${a.toBase58()}, the PDA of program ${P.PUTUP.toBase58()}; no private key exists for it, so only the program can resolve`];
+});
+// 10. The program-resolved run, re-checked from the chain: judge signatures valid, claim final, market resolved the judges' way.
+await check(10, 'program-resolved ruling matches the chain (program-run.json)', async () => {
+  if (!existsSync(at('services/chain/program-run.json'))) return ['SKIP', 'no program run recorded yet'];
+  const { PublicKey, Connection } = require('@solana/web3.js'); const { AnchorProvider } = require('@anchor-lang/core'); const { readClient, viewMarket } = require('./src/chain.cjs');
+  const P = require(at('services/chain/src/putup.cjs')); const { verifyVerdict } = await import(at('services/resolver/src/verdict.js'));
+  const r = JSON.parse(readFileSync(at('services/chain/program-run.json'), 'utf8')); const R = r.ruling; if (!R || !r.final) return ['FAIL', 'the run did not finish: ' + JSON.stringify(Object.keys(r.txs))];
+  const signed = R.judges.filter((j) => j.answer); const valid = signed.filter((j) => verifyVerdict({ publicKey: j.publicKey, marketId: r.claimId, sourceHash: R.sourceHash, nonce: R.nonce, answer: j.answer, signature: j.signature }));
+  const conn = new Connection('https://api.devnet.solana.com', 'confirmed'); const provider = new AnchorProvider(conn, { publicKey: PublicKey.default }, {});
+  const cfg = await P.fetchConfig(provider); const cl = await P.fetchClaim(provider, new PublicKey(r.marketPda)); const v = viewMarket(new PublicKey(r.marketPda), await readClient().fetchMarket(new PublicKey(r.marketPda)));
+  const registered = valid.filter((j) => cfg.judges.some((k) => Buffer.from(k.key).toString('base64url') === j.publicKey));
+  const ok = valid.length === signed.length && registered.length >= 2 && 'final' in cl.state && v.result === R.ruling && (cl.answer ? 'TRUE' : 'FALSE') === R.ruling;
+  return [ok ? 'PASS' : 'FAIL', `${valid.length}/${signed.length} judge signatures valid, ${registered.length} of them registered in the program's config; claim state ${Object.keys(cl.state)[0]}, answer ${cl.answer ? 'TRUE' : 'FALSE'}; market ${v.state} ${v.result}; judges ruled ${R.ruling}`];
+});
+// 11. The program's own tests: pure rules natively, and the full lifecycle against the real pm-AMM in LiteSVM.
+await check(11, 'program tests (programs/putup)', () => {
+  const rules = run('cargo', ['test', '-q', '--manifest-path', 'programs/putup/Cargo.toml', '--lib', 'rules'], ROOT, 900_000);
+  const rm = /test result: \w+\. (\d+) passed; (\d+) failed/.exec(rules.stdout + rules.stderr); const rp = rm ? `rules ${rm[1]} passed, ${rm[2]} failed` : 'rules: did not run';
+  const so = at('programs/target/deploy/putup.so'), fx = at('programs/tests/fixtures/pm_amm.so');
+  if (!existsSync(so) || !existsSync(fx)) return [rules.status === 0 ? 'SKIP' : 'FAIL', `${rp}; lifecycle tests skipped: needs cargo-build-sbf for programs/target/deploy/putup.so and programs/tests/fetch-fixtures.sh`];
+  if (!existsSync(at('programs/tests/node_modules'))) run('npm', ['ci', '--no-audit', '--no-fund'], at('programs/tests'));
+  const l = run('npm', ['test', '--silent'], at('programs/tests')); const t = tap(l.stdout + l.stderr);
+  return [rules.status === 0 && l.status === 0 && t.fail === 0 ? 'PASS' : 'FAIL', `${rp}; lifecycle ${t.pass}/${t.tests} pass on a local chain with the real pm-AMM`];
 });
 
 const sum = (s) => results.filter((r) => r.status === s).length;

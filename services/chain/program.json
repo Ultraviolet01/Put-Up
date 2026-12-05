@@ -1,0 +1,19 @@
+{
+  "program": "BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh",
+  "config": "FCuLfj6iA4oS72UU5zgZLC7bMrGZ198fgcShxM7ugEJ8",
+  "authority": "7w39YSm3goY1rrVurygt64XWAV95nFF7GYGWNLUPA1Xg",
+  "judges": [
+    {
+      "publicKey": "vw1A0VtDRcZmN15PrXuQp1GzwfSd7YxIk0sqnZICsTI",
+      "vendor": "anthropic"
+    },
+    {
+      "publicKey": "YIgSJwzDFVCCdsyrLFqofH1IcrLaKjcxA_Y_s7p9OJs",
+      "vendor": "google"
+    }
+  ],
+  "timelockSecs": 86400,
+  "disputeSecs": 300,
+  "bondLamports": 50000000,
+  "initializeTx": "5rjo9NHwTR1uA8JLYmuYrGeL8FNkRmSFXvrj8tuS5QqBTgjpUqSsY2ov6yinQcEgvpcDLrrCxDj2HT9dtppnMHF5"
+}

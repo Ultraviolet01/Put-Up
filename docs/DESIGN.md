@@ -63,12 +63,21 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
 - On-chain market names are 1 to 64 bytes. Ours is `putup:<claim id>`, the 16-hex hash of the
   normalized claim. The claim text, sources and verdicts stay in the resolver.
 - Swaps carry a 2% fee, half to the pm-AMM DAO and half to the market creator.
-- **Trust change.** pm-AMM lets only the market creator resolve a market. So Put Up's settler key is
-  the creator, and one key can resolve. What limits it: `settleOnChain` signs only when the resolver
-  holds a settled ruling for that exact claim and the chain says the market ended and is unresolved
-  (tested). The judge signatures and source fingerprint are public, so a wrong resolution is
-  provable. The chain does not enforce it. This is weaker than the original plan of verifying judge
-  signatures inside our own program, and is a stated limit of the pm-AMM.
+- **Resolution through our own program (5 Dec 2026).** `programs/putup` (devnet `BtmSVbce4oPi1NyXF8jbksDVmM6bNzDGpAgoTtRXyYsh`) creates
+  each pm-AMM market with its own PDA (`7w39YSm3goY1rrVurygt64XWAV95nFF7GYGWNLUPA1Xg`) as the market authority. No private key exists
+  for a PDA, so no wallet can resolve. Flow:
+  1. `propose_ruling`: anyone submits the judges' ed25519 signatures (Solana's precompile checks them); the program checks they are
+     registered judges, from at least 2 vendors, over exactly `putup:v1|<claim>|<source hash>|<nonce>|<answer>`, after the market's end time.
+  2. Dispute window (devnet: 5 min). Anyone can post a bond (0.05 SOL). A disputed claim needs every registered judge to sign again on a
+     fresh nonce. If the answer flips, the disputer gets the bond back; if not, the first proposer gets it.
+  3. `finalize`: the PDA signs pm-AMM's `resolve_market`.
+  - Judge list changes: admin proposes, anyone applies after a 24 h on-chain timelock.
+  - No treasury, no withdraw. The creator half of swap fees lands in a token account owned by the PDA, and the program has no
+    instruction to move it, so those fees are locked.
+  - Old markets (before this program) were created by a wallet and stay wallet-resolved.
+- Limits that remain: the judge keys are held by Put Up's service (Anthropic and Google do not sign answers), so the chain checks our
+  judge keys, not the vendors'. The program can still be upgraded by the deployer key. A market whose judges never agree is never
+  resolved (pm-AMM cannot void a plain market).
 
 ## Accounts (planned, own program: dropped)
 
@@ -91,11 +100,11 @@ Weaknesses seen in comparable AI-judged markets. "Plan" was the design for our o
 |---|---|---|
 | No real users | n/a | **Not met.** Devnet test money only; no outside traders yet. Nothing here is faked: no self-trading to inflate volume. Needs real people trying the hosted app. |
 | Thin liquidity | n/a | **Test money only.** Each seeded market starts with 100 test USDC from the authority wallet. Not comparable to real funds. |
-| Owner still has power | No admin path in `settle`; upgrades via multisig | **Not met.** One settler key is the market creator and can resolve any market it created. The "settled ruling exists" check is off-chain. Swap fee is 2% (pm-AMM), half to the creator. Mitigation: `services/chain/scripts/verify.cjs` lets anyone check a resolution against the signed verdicts, so a wrong one is provable. It does not prevent it. |
-| Attestation not checked on chain | Verify ed25519 verdicts on chain | **Not met on chain.** Verified in the resolver, and publicly re-checkable with `verify.cjs` (signatures, 2-provider policy, chain result). A tampered answer fails it (tried). |
+| Owner still has power | No admin path in `settle`; upgrades via multisig | **Met for resolution.** The market authority is the program's PDA; the admin's own key is refused by pm-AMM (tested). Admin can create markets and change judges only after a 24 h public timelock. No treasury, no withdraw. **Not met:** the program is still upgradeable by the deployer key. |
+| Attestation not checked on chain | Verify ed25519 verdicts on chain | **Met.** `propose_ruling` checks ed25519 signatures of registered judges from 2+ vendors over the exact verdict message, on devnet (`services/chain/program-run.json`). **Not met:** the keys are ours, not attested by the model vendors. |
 | One AI provider | Two providers must agree | **Partly met.** Two matching answers from two vendors are required. Put Up still holds every judge key, so it is one operator. Only two vendors are run (Anthropic, Google); a third can be added by config and was not tried. |
 | Front-running | Trading freezes when a challenge opens | **Met for judging after the end time.** pm-AMM refuses swaps after the end with `MarketExpired` (tested on devnet, `services/chain/post-end-swap.json`), and `live.cjs` rules only after the end. **Not met:** no freeze for a challenge opened before the end. |
-| Cherry-picking | Verdict bound to source hash and nonce, one per judge | **Partly met.** Binding holds in the resolver. `ruleClaim` now logs every attempt to `services/judge/runs/ledger.jsonl` and refuses a second ask once a ruling settled (tested). The ledger is a file we control, not a public timestamp, and Haiku is not deterministic. |
+| Cherry-picking | Verdict bound to source hash and nonce, one per judge | **Partly met.** The first on-chain ruling for a claim binds; a change needs a bonded dispute and every judge re-signing. Binding holds in the resolver. `ruleClaim` now logs every attempt to `services/judge/runs/ledger.jsonl` and refuses a second ask once a ruling settled (tested). The ledger is a file we control, not a public timestamp, and Haiku is not deterministic. |
 | Circular accuracy claim | Measure against Kalshi/Polymarket outcomes | **Partly met.** `services/judge/src/eval.js` scores judges on 48 claims whose truth is computed by code from the Fed table, not by a model: Haiku alone 46/48 right (2 wrong), Gemini alone 39/47 answered right (1 wrong, 8 rate-limited), two-vendor rulings 37 right, 0 wrong, 11 no ruling (3 disagreements, 8 rate limits). One source, one table format, simple claims; the truth is the page the judges read. Not the Kalshi/Polymarket test. |
 
 Known limits, stated up front: judge keys are chosen by whoever runs the registry, one key resolves
