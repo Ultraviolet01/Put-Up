@@ -217,6 +217,8 @@ async function buy(m, side, stakeUsd) {
   if (!(stakeUsd >= 1 && stakeUsd <= 1000)) throw Object.assign(new Error('Bets are $1 to $1,000.'), { code: 'bad_stake' });
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
   const q = quote(m, side, stakeUsd);
+  // An empty pool quotes 0 shares; refuse instead of sending USDC for nothing.
+  if (!(q.shares > 0) || !(q.minOut > 0)) throw Object.assign(new Error('This market has no liquidity, so a bet would buy nothing.'), { code: 'no_liquidity' });
   const sig = await client.send.swap(new PublicKey(m.pda), side === 'YES' ? 'usdcToYes' : 'usdcToNo', q.raw, q.minOut);
   const key = 'bets:' + wallet.publicKey.toBase58(), all = store.get(key) || [];
   all.push({ claimId: m.claimId, side, stake: stakeUsd, shares: q.shares, sig }); store.set(key, all); // shares: for the entry price on the share card

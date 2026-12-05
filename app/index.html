@@ -65,6 +65,7 @@
   .bar { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; border: 1.5px solid var(--ink); font: 700 13px var(--mono); }
   .bar > div { display: flex; align-items: center; padding: 0 10px; color: #fff; white-space: nowrap; }
   .bar .y { background: var(--yes); } .bar .n { background: var(--no); justify-content: flex-end; }
+  .bar.empty > div { flex: 1; justify-content: center; color: var(--mute); background: var(--paper); font-weight: 400; }
   .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
   .side, label.opt { border: 1.5px solid var(--ink); border-radius: 8px; padding: 10px 12px; background: var(--paper); text-align: left; min-height: 64px;
     color: var(--ink); display: block; font: inherit; cursor: pointer; }
@@ -298,12 +299,15 @@ let timer; function toast(msg) { const t = $("#toast"); t.textContent = msg; t.h
 const back = `<nav class="crumbs"><a href="#home">← back</a></nav>`;
 const backTo = (h, t) => `<nav class="crumbs"><a href="${h}">← ${t}</a></nav>`;
 
+/** True when a live market's pool holds nothing: there is no price, and a bet would get 0 shares. */
+const noLiquidity = (m) => !!(LIVE && m.account && m.account.totalLpShares && m.account.totalLpShares.toString() === "0" && m.status === "open");
 function bar(m) {
+  if (noLiquidity(m)) return `<div class="bar empty" role="img" aria-label="No price yet: this market's pool is empty"><div>no price yet · pool is empty</div></div>`;
   const y = pct(priceYes(m));
   return `<div class="bar" role="img" aria-label="TRUE ${y} cents, FALSE ${100 - y} cents"><div class="y" style="flex-basis:${y}%">TRUE ${y}¢</div><div class="n" style="flex-basis:${100 - y}%">FALSE ${100 - y}¢</div></div>`;
 }
 function stateChip(m) {
-  return m.status === "open" ? `<span class="chip">open</span>` : m.status === "ended" ? `<span class="chip warn">betting closed</span>`
+  return noLiquidity(m) ? `<span class="chip warn">no liquidity</span>` : m.status === "open" ? `<span class="chip">open</span>` : m.status === "ended" ? `<span class="chip warn">betting closed</span>`
     : m.status === "ruling" ? `<span class="chip warn">ruling proposed</span>` : m.status === "objected" ? `<span class="chip warn">objected</span>`
     : m.status === "resolving" ? `<span class="chip warn">frozen</span>` : m.status === "disputed" ? `<span class="chip warn">no ruling yet</span>` : `<span class="chip">settled · ${m.result.toLowerCase()}</span>`;
 }
@@ -566,7 +570,7 @@ function market(m) {
   let side = "YES", stake = 5;
   const y = pct(priceYes(m));
   view.innerHTML = `<div class="cols"><div class="col-a">${back}
-    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta"><span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>${m.textMatches === false ? `<div class="frozen" role="alert"><b>Warning: this market's text does not match its claim id.</b> The judges will refuse to rule on it. Do not bet.</div>` : ""}
+    <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${noLiquidity(m) ? stateChip(m) : ""}<span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>${m.textMatches === false ? `<div class="frozen" role="alert"><b>Warning: this market's text does not match its claim id.</b> The judges will refuse to rule on it. Do not bet.</div>` : ""}
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
     <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? 2 : 1}% of each bet</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
@@ -574,7 +578,7 @@ function market(m) {
     <p class="note">${LIVE && m.resolver === "program" ? `When the date passes, two AI judges (${judgeNames()}) read the source and must give the same answer. Anyone can object during a ${mins()} window.` : "When the date passes, anyone can ask for a ruling. Three judges read the source and answer."} <a href="#how">How it works</a></p></div>
     <div class="col-b sticky"><div class="ticket"><div id="net"></div>
     <div class="sides" role="group" aria-label="Pick a side">
-      <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${y}¢</span></button><button class="side no" data-s="NO"><b>▼ FALSE</b><span>${100 - y}¢</span></button></div>
+      <button class="side yes" data-s="YES"><b>▲ TRUE</b><span>${noLiquidity(m) ? "–" : y + "¢"}</span></button><button class="side no" data-s="NO"><b>▼ FALSE</b><span>${noLiquidity(m) ? "–" : 100 - y + "¢"}</span></button></div>
     <label class="label" for="amt">Your stake</label>
     <div class="stake"><span aria-hidden="true">$</span><input id="amt" type="text" inputmode="decimal" value="${stake}" aria-describedby="amt-note"></div>
     <p id="amt-note" class="hint" role="status"></p>
@@ -587,6 +591,7 @@ function market(m) {
     $("#net").innerHTML = netBanner(); wireNet(update);
     view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
     const bet = $("#bet"), w = word(side);
+    if (noLiquidity(m)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "No liquidity: betting is off"; $("#amt-note").textContent = "Nobody has put money in this market's pool, so there is no price and a bet would buy nothing. Betting opens when the pool is funded."; return; }
     if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; $("#amt-note").textContent = $("#amt-note").dataset.err || "Bets are $1 to $1,000."; return; }
     let fee, shares;
     if (LIVE) { try { const lq = LIVE.quote(m, side, stake); fee = lq.fee; shares = lq.shares; } catch (e) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Betting closed"; return; } }
