@@ -6,8 +6,9 @@ hackathon (submissions close 8 Dec 2026).
 
 **Status (5 Dec 2026): working on Solana devnet, test money only.** Built and tested: opening a market from a pasted link,
 betting, two AI judges (Claude Haiku and Gemini) whose signatures our own locked program checks on chain before it settles a
-market, disputes with a bond, creator fees, fees for pool funders, and a web app for all of it. Not done: a hosted deployment (the app and the link
-reader run locally), mainnet, the explorer "Verified" badge. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
+market, disputes with a bond, creator fees, fees for pool funders, and a web app for all of it. Hosted (devnet): https://put-up-ultravioletadewale-1537s-projects.vercel.app
+(the app, plus the link reader at `/claims`; link reading needs a model key in the Vercel project). Not done: mainnet, the explorer
+"Verified" badge. See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 
 ## Check it yourself (no keys)
 
