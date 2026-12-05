@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runJudges } from '../src/judge.js';
 import { askModel, KINDS } from '../src/providers.js';
+import { loadJudges } from '../src/config.js';
 import { parseVerdict, parseClaim } from '../src/parse.js';
 import { pageText } from '../src/text.js';
 import { judgePrompt } from '../src/prompt.js';
@@ -126,4 +127,8 @@ test('the first settled ruling binds: a second ask is refused, and frozen attemp
   assert.equal(ok.market.status, 'settled');
   const again = await ruleClaim({ claim, sourceUrl: 'https://x.example/', fetcher, judges: js, keys, ledger, ask: async () => '{"answer":"FALSE","reason":"r"}' }).catch((e) => e);
   assert.equal(again.code, 'already_ruled'); assert.equal(readLedger(ledger).length, 2);
+});
+test('the default judges are the two we run: Anthropic and Google, with their recorded ids', () => {
+  const d = loadJudges({}); assert.deepEqual(d.map((j) => [j.id, j.provider, j.kind]), [['judge-a', 'Anthropic', 'anthropic'], ['judge-c', 'Google', 'gemini']]);
+  assert.equal(loadJudges({ JUDGES_CONFIG: JSON.stringify([{ id: 'x', provider: 'OpenAI', kind: 'openai', model: 'm' }]) })[0].provider, 'OpenAI');
 });

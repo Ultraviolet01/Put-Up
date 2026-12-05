@@ -56,7 +56,7 @@ Requires Rust (stable).
    ```
    See: 15 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
    "no answer", and a ruling needs two matching answers from two different vendors. A second vendor:
-   set `GEMINI_API_KEY` (model defaults to `gemini-3.5-flash-lite`, override with `JUDGE_GEMINI_MODEL`), or `OPENAI_API_KEY` and `JUDGE_OPENAI_MODEL`.
+   set `GEMINI_API_KEY` (model defaults to `gemini-3.5-flash-lite`, override with `JUDGE_GEMINI_MODEL`), a third vendor can be added through `JUDGES_CONFIG` (a JSON array of judges).
    `npm run serve` starts the resolver with link-to-claim switched on.
 
 7. Run the linter:
@@ -70,7 +70,7 @@ Requires Rust (stable).
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
-| `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built. 15 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
+| `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 15 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed, demo and live scripts | Built. 11 offline tests, a devnet run with test judges (`demo-run.json`) and one with real models (`live-run.json`) |
 | `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |
@@ -101,7 +101,7 @@ Checks anyone can run (no keys):
   See: 48 claims. In the 5 Dec run Haiku alone was wrong 2 times, Gemini alone 1 time (8 more answers lost to rate limits), and the two-vendor ruling was right 37 times and wrong 0 times (`services/judge/runs/eval-fed-table-2026-12-05.json`).
 - Trading stops at the end time: `services/chain/post-end-swap.json` holds a devnet swap that pm-AMM refused with `MarketExpired`.
 
-Not verified: OpenAI (no model set), a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. The market is resolved by one key (pm-AMM rule); the ruling is public but the chain does not check it.
+Not verified: a third vendor, prompt-injection pages, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. The market is resolved by one key (pm-AMM rule); the ruling is public but the chain does not check it.
 
 ## Built during the hackathon
 
