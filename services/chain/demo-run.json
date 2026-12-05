@@ -1,0 +1,51 @@
+{
+  "claim": "The Put Up devnet test market ran 5 minutes with 1 bet on 5 Dec 2026.",
+  "claimId": "b827279e4d26f00c",
+  "authority": "A1KAahd11MYCCU1TydondSyef5S2sPvH9haj2kgpLvJj",
+  "network": "devnet",
+  "note": "Judges are local test keys.",
+  "txs": {
+    "createMarket": {
+      "signature": "2nTFXvv9gmBxzuBEAcXbsaNVBqkQwZvucypPcos3HbKYiC7zPsS5ASo87QQDayacvoFP7ZNvArZJXJRaKCtp3bZV",
+      "explorer": "https://explorer.solana.com/tx/2nTFXvv9gmBxzuBEAcXbsaNVBqkQwZvucypPcos3HbKYiC7zPsS5ASo87QQDayacvoFP7ZNvArZJXJRaKCtp3bZV?cluster=devnet"
+    },
+    "bet": {
+      "signature": "4uuRCzQe7W6DvhHmciXvVjMHepQWGBypd8YYDz1vjnyt9vdeFD66cwC3Dmmm9taeMeQCZh9XURkfCoybnn9ee3gF",
+      "explorer": "https://explorer.solana.com/tx/4uuRCzQe7W6DvhHmciXvVjMHepQWGBypd8YYDz1vjnyt9vdeFD66cwC3Dmmm9taeMeQCZh9XURkfCoybnn9ee3gF?cluster=devnet"
+    },
+    "resolve yes": {
+      "signature": "2aESafPtduNVQVPAFuty1gvxeZwFds7VnBXBcg5yR6CkvMSYwLHKcLTqDZw8MXcYBYJy3LeZTji5PU2rHU3SNzmp",
+      "explorer": "https://explorer.solana.com/tx/2aESafPtduNVQVPAFuty1gvxeZwFds7VnBXBcg5yR6CkvMSYwLHKcLTqDZw8MXcYBYJy3LeZTji5PU2rHU3SNzmp?cluster=devnet"
+    },
+    "claimWinnings": {
+      "signature": "5cSHHCq5piYSUh51qeH3Ne38HyybvGxB7kiJgPo1j3bYqEXcBrXaYC8NQY7eRrZ12RpqGLR28pZtW3smmMEBhBRr",
+      "explorer": "https://explorer.solana.com/tx/5cSHHCq5piYSUh51qeH3Ne38HyybvGxB7kiJgPo1j3bYqEXcBrXaYC8NQY7eRrZ12RpqGLR28pZtW3smmMEBhBRr?cluster=devnet"
+    }
+  },
+  "marketPda": "Gjdx9AfFdfCXRoo6H3qLm3B7HAVZHYJSqBhSKoSCgMEs",
+  "resolver": {
+    "status": "settled",
+    "ruling": "TRUE",
+    "verdicts": [
+      {
+        "judgeId": "judge-a",
+        "answer": "TRUE",
+        "signature": "Zx-xwniYU-ckHdQnbQHNqtfmFTzipEIOZQDdbxUPIG2q6mAg9VnPuHYCGNp3JvwvAlggsXQh4ijrl_CsiuzLAA"
+      },
+      {
+        "judgeId": "judge-b",
+        "answer": "TRUE",
+        "signature": "jwyqV3K1ktoKetDuZZnb114X_br0pr-2G7tedfjiH7GaCK-gm6y81upaBmXDxBdUNz67zmDMukPcw0RJjR-CBA"
+      }
+    ]
+  },
+  "final": {
+    "pda": "Gjdx9AfFdfCXRoo6H3qLm3B7HAVZHYJSqBhSKoSCgMEs",
+    "name": "putup:b827279e4d26f00c",
+    "claimId": "b827279e4d26f00c",
+    "authority": "A1KAahd11MYCCU1TydondSyef5S2sPvH9haj2kgpLvJj",
+    "endTs": 1796488579,
+    "state": "settled",
+    "result": "TRUE"
+  }
+}
