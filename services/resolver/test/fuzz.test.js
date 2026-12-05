@@ -58,3 +58,18 @@ test('HTTP under load: 3,000 mixed requests at 100 at a time, never a 500, limit
   assert.equal(calls, 20, 'the per-address link limit held under concurrency: exactly 20 model calls');
   assert.ok(statuses['3:413'] || statuses['3:422'], 'oversized bodies are refused');
 });
+
+test('fetching: a browser-like User-Agent is sent, posts on X go through oEmbed, refusals are named', async () => {
+  const { fetchSource } = await import('../src/source.js'); const seen = [];
+  const f = async (url, init) => { seen.push({ url: String(url), ua: init.headers['user-agent'] });
+    if (String(url).startsWith('https://publish.twitter.com/oembed')) return new Response(JSON.stringify({ author_name: 'Someone', html: '<blockquote><p>BTC will close above $90,000 on 31 Dec 2026</p>&mdash; Someone <a href="https://twitter.com/x/status/1">December 5, 2026</a></blockquote>' }), { status: 200 });
+    if (String(url).includes('refuse')) return new Response('no', { status: 403 });
+    return new Response('<html><body>ok</body></html>', { status: 200 }); };
+  const page = await fetchSource('https://www.example.com/a', f); assert.match(seen[0].ua, /Mozilla\/5\.0/); assert.equal(page.kind, undefined);
+  const post = await fetchSource('https://x.com/someone/status/1234567890', f);
+  assert.equal(post.kind, 'post'); assert.match(seen[1].url, /^https:\/\/publish\.twitter\.com\/oembed\?.*twitter\.com%2Fsomeone%2Fstatus%2F1234567890/); assert.match(new TextDecoder().decode(post.bytes), /90,000/);
+  assert.equal(post.url, 'https://x.com/someone/status/1234567890');
+  await fetchSource('https://twitter.com/someone/status/1234567890/', f); assert.match(seen[2].url, /oembed/);
+  assert.equal((await fetchSource('https://www.example.com/refuse', f).catch((e) => e)).code, 'site_refused');
+  assert.equal((await fetchSource('https://x.com/someone', f).catch((e) => e)).code, undefined, 'a profile page is fetched as a page, not as a post');
+});

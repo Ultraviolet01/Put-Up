@@ -513,18 +513,24 @@ function liveDraft(q) {
   if (!LD || LD.q !== q) {
     const d = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     LD = { q, status: isLink ? "reading" : "ready", text: isLink ? "" : (q || ""), source: isLink ? q : "", by: d, liq: 10, err: "", note: "" };
-    if (isLink) LIVE.readLink(q).then((c) => { if (LD.q !== q) return; Object.assign(LD, { status: "ready", text: c.text, by: c.settleOn || LD.by, source: c.sourceUrl || q, note: c.note || "" }); liveDraft(q); })
+    if (isLink) LIVE.readLink(q).then((c) => { if (LD.q !== q) return; const post = /^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status\//i.test(q);
+      Object.assign(LD, { status: "ready", text: c.text, by: c.settleOn || LD.by, source: post ? "" : c.sourceUrl || q, post, note: c.note || "" }); liveDraft(q); })
       .catch((e) => { if (LD.q !== q) return; Object.assign(LD, { status: "error", err: e.message, code: e.code }); liveDraft(q); });
   }
   if (LD.status === "reading") { view.innerHTML = `${back}<h1>Reading the page</h1><p class="lede" role="status">An AI model is looking for one claim on that page that can be checked by a date. This takes a few seconds.</p><div class="skel"></div>`; return; }
   const minDate = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-  const banner = LD.status === "error" ? `<div class="frozen" role="alert"><b>${LD.code === "no_claim" ? "We found no claim to check on that page." : LD.code === "no_api" ? "Link reading is not connected in this build." : LD.code === "too_many_links" ? "Too many links from you in the last hour." : "We couldn't read that link."}</b> ${esc(LD.code === "no_claim" || LD.code === "no_api" ? "Write the claim below, with a number or a date." : LD.err)}</div>` : "";
+  const why = { no_claim: ["We found no claim to check on that page.", "Write the claim below, with a number or a date."], no_api: ["Link reading is not connected in this build.", "Write the claim below, with a number or a date."],
+    too_many_links: ["Too many links from you in the last hour.", "Write the claim below instead."], site_refused: ["That site does not let automated readers in.", "Many paywalled or bot-protected sites do this. Write the claim below, or paste another page that says the same thing."],
+    not_found: ["That page was not found.", "Check the link, or write the claim below."], post_not_found: ["That post on X was not found.", "It may be deleted or private. Write the claim below."],
+    too_large: ["That page is too large to read.", "Paste a shorter page, or write the claim below."], https_only: ["Only https links can be read.", "Write the claim below."], redirect_not_followed: ["That link redirects somewhere else.", "Paste the final page's address, or write the claim below."] }[LD.code] || ["We couldn't read that link.", "Write the claim below, with a number or a date."];
+  const banner = LD.status === "error" ? `<div class="frozen" role="alert"><b>${esc(why[0])}</b> ${esc(why[1])}</div>` : "";
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<h1>Check the claim</h1>${banner}
     ${banner ? "" : `<p class="lede">${isLink && LD.status === "ready" ? "An AI model pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>`}
     <label class="label" for="claim">Claim</label><textarea id="claim" aria-describedby="warn">${esc(LD.text)}</textarea><p id="warn" class="note" role="status"></p>
     ${LD.note ? `<p class="note">Why this sentence: ${esc(LD.note)}</p>` : ""}
     <label class="label" for="by">Settles on</label><input id="by" type="date" value="${esc(LD.by)}" min="${minDate}" aria-describedby="by-note"><p class="note" id="by-note">The day the source will show the answer. Betting stops then.</p>
-    <label class="label" for="srcu">Source the judges will read</label><input id="srcu" type="url" value="${esc(LD.source)}" placeholder="https://…"></div>
+    <label class="label" for="srcu">Source the judges will read</label><input id="srcu" type="url" value="${esc(LD.source)}" placeholder="https://…" aria-describedby="srcu-note">
+    <p class="note" id="srcu-note">${LD.post ? "A post makes a claim; it rarely shows the answer. Add the page that will show it on the settle date, for example an official data page." : "The page the judges will read on the settle date to decide it."}</p></div>
     <div class="col-b sticky"><div class="label" style="margin-top:24px">Open it on Put Up</div>
     <label class="label" for="liq">Starting pool (test USDC)</label><div class="stake"><span aria-hidden="true">$</span><input id="liq" type="text" inputmode="decimal" value="${LD.liq}"></div>
     <table class="sum"><tr><td>Who can settle it</td><td>Only Put Up's program, from two judges' signatures</td></tr><tr><td>You pay</td><td>about 0.065 devnet SOL to open it, plus the pool</td></tr><tr><td>You earn</td><td>1% of every bet on it</td></tr><tr><td>Starting odds</td><td>50¢ / 50¢</td></tr></table>

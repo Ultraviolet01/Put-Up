@@ -87,6 +87,11 @@ Requires Rust (stable).
 2. Open `app/index.html?api=http://127.0.0.1:8787` (or set `window.PUTUP_API` for a hosted reader). Paste a link on the home page.
    See: "Reading the page", then one proposed claim, a settle date and the source. Edit them. A page with no checkable claim says
    so and lets you type one. A question, an opinion, a claim with no number or date, or a claim already open is refused.
+   Which links work: public pages that load without a login or a bot wall and state something with a date or a number (official
+   data pages, news articles, company announcements, schedules), up to 5 MB. Posts on X are read through X's public oEmbed
+   endpoint (the post's text and date); add the page that will show the answer as the judges' source. Sites that refuse automated
+   readers (for example Reuters, CoinGecko behind Cloudflare) are refused with a message saying so. The User-Agent and X changes
+   pass unit tests; they were not tried against the real sites (5 Dec 2026).
 3. Connect a wallet with about 0.1 devnet SOL and test USDC, then press "Open it".
    See: the market opens through Put Up's program with your wallet as creator; the claim text and source are stored on chain; it
    appears on the home page for everyone (the app lists every market the program created).
