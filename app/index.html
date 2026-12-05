@@ -141,7 +141,46 @@
     .quick button:hover { background: var(--card); }
     .toc button:hover { color: var(--ink); text-decoration: underline; }
   }
-  button:not(:disabled):active { transform: translateY(1px); }
+  button, .btn, .side, a, label.opt, input, textarea { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  /* Motion. Short (90-260 ms), and none at all for people who ask their device for reduced motion. */
+  :root { --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.4, .5, 1); }
+  @media (prefers-reduced-motion: no-preference) {
+    button, .btn, .side, .linkbtn, .quick button, label.opt, a, input, textarea, .slip.link, .stats div {
+      transition: background-color .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease), box-shadow .18s var(--ease),
+        transform .16s var(--ease), opacity .16s var(--ease), outline-offset .16s var(--ease); }
+    button:not(:disabled):active, .btn:active, .side:active, label.opt:active { transform: scale(.97); transition-duration: .08s; }
+    .linkbtn:not(:disabled):active, a:active { opacity: .6; }
+    :focus-visible { outline-offset: 4px; }
+    .side[aria-pressed=true] { animation: pop .26s var(--spring); }
+    .side[aria-pressed=true] span { animation: rise .26s var(--ease); }
+    #view.enter { animation: viewIn .24s var(--ease); }
+    #view.enter .slip, #view.enter .stats div { animation: rowIn .32s var(--ease) both; }
+    #view.enter .slip:nth-child(2) { animation-delay: .03s; } #view.enter .slip:nth-child(3) { animation-delay: .06s; } #view.enter .slip:nth-child(4) { animation-delay: .09s; }
+    #view.enter .slip:nth-child(5) { animation-delay: .12s; } #view.enter .slip:nth-child(n+6) { animation-delay: .15s; }
+    #view.enter .result { animation: resultIn .4s var(--spring) both .05s; }
+    dialog[open] { animation: sheetIn .24s var(--ease); } dialog[open]::backdrop { animation: fadeIn .24s var(--ease); }
+    dialog.closing { animation: sheetOut .16s var(--ease) forwards; } dialog.closing::backdrop { animation: fadeOut .16s var(--ease) forwards; }
+    .toast.show { animation: toastIn .26s var(--spring); }
+    .frozen, #warn:not(:empty), .note[role=status], [role=alert] { animation: fadeIn .2s var(--ease); }
+    .strip a { transition: color .16s var(--ease), border-color .2s var(--ease); }
+    .sum td:last-child { transition: color .2s var(--ease); }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .slip.link:hover, a.slip:hover { transform: translateY(-2px); box-shadow: 0 6px 0 -2px var(--ink); }
+    .side:not([aria-pressed=true]):hover { transform: translateY(-1px); }
+    button:not(:disabled):not(.linkbtn):hover, .btn:hover { transform: translateY(-1px); }
+  }
+  @keyframes pop { 0% { transform: scale(.96); } 60% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  @keyframes rise { from { opacity: .4; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes resultIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes sheetOut { to { opacity: 0; transform: translateY(14px) scale(.98); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; } }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   @media (prefers-color-scheme: dark) { @media (hover: hover) { button:not(:disabled):not(.ghost):not(.linkbtn):hover, .btn:not(.ghost):hover { background: #d8d2c4; } } }
 
   /* Two columns from 760px (a side pane or small laptop). Wide enough for tables at 1024px. */
@@ -249,7 +288,7 @@ const usd = (n) => "$" + n.toFixed(2);
 const stk = (n) => (n == null ? "unknown" : usd(n));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const word = (side) => (side === "YES" ? "TRUE" : "FALSE");
-let timer; function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 3200); }
+let timer; function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; t.classList.remove("show"); void t.offsetWidth; t.classList.add("show"); clearTimeout(timer); timer = setTimeout(() => (t.hidden = true), 3200); }
 const back = `<nav class="crumbs"><a href="#home">← back</a></nav>`;
 const backTo = (h, t) => `<nav class="crumbs"><a href="${h}">← ${t}</a></nav>`;
 
@@ -296,10 +335,16 @@ let timers = [], step = "";
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 function openSheet(html) {
-  dlg.innerHTML = html; if (!dlg.open) dlg.showModal();
+  sheetTok++; dlg.classList.remove("closing"); dlg.innerHTML = html; if (!dlg.open) dlg.showModal();
   const f = dlg.querySelector("[data-focus]") || dlg.querySelector("button, a"); (f || dlg).focus();
 }
-function closeSheet() { clearTimers(); step = ""; if (dlg.open) dlg.close(); }
+let sheetTok = 0; const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function closeSheet() {
+  clearTimers(); step = ""; if (!dlg.open) return;
+  if (calm()) return dlg.close();
+  const tok = ++sheetTok; dlg.classList.add("closing");
+  setTimeout(() => { if (tok !== sheetTok) return; dlg.classList.remove("closing"); if (dlg.open) dlg.close(); }, 160); // a sheet opened since then wins
+}
 dlg.addEventListener("cancel", (e) => { if (step === "pending") e.preventDefault(); else clearTimers(); });
 dlg.addEventListener("close", () => { clearTimers(); step = ""; });
 const head = (t) => `<h2 id="sheet-title" tabindex="-1" data-focus>${t}</h2>`;
@@ -877,6 +922,7 @@ function route() {
   const here = name === "home" || mm ? "home" : name;
   document.querySelectorAll("[data-nav]").forEach((a) => (a.dataset.nav === here ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   window.scrollTo(0, 0); view.focus({ preventScroll: true });
+  view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
 }
 $("#p-next").onchange = (e) => (S.next = e.target.value);
 $("#p-wrong").onchange = (e) => { S.wrong = e.target.checked; route(); };
