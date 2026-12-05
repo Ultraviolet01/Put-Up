@@ -1,0 +1,8 @@
+[package]
+name = "putup-fpmm"
+version = "0.1.0"
+edition = "2021"
+description = "Integer-only binary fixed-product market maker, usable inside a Solana program"
+license = "MIT"
+
+[dependencies]
