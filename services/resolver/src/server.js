@@ -6,7 +6,8 @@ const MAX_BODY = 16 * 1024;
 const STATUS = { not_found: 404, not_open: 409, not_frozen: 409, already_answered: 409, too_early: 409 };
 
 /** Build the HTTP handler. `registry` lists the allowed judges: [{ id, provider, key }]. */
-export function createApp({ registry = [], policy = DEFAULT_POLICY, now = Date.now } = {}) {
+/** `extractClaim(url)` (optional) turns a link into { text, id, settleOn, sourceUrl, ... }. Without it a link gets a 422. */
+export function createApp({ registry = [], policy = DEFAULT_POLICY, now = Date.now, extractClaim = null } = {}) {
   const markets = new Map();
 
   const route = async (req, res) => {
@@ -19,7 +20,11 @@ export function createApp({ registry = [], policy = DEFAULT_POLICY, now = Date.n
 
     if (m === 'POST' && url.pathname === '/claims') {
       const body = await readJson(req);
-      if (body.url) return send(res, 422, { error: 'url_extraction_not_built', message: 'Paste the claim text for now.' });
+      if (body.url) {
+        if (!extractClaim) return send(res, 422, { error: 'url_extraction_unavailable', message: 'This server has no model configured to read links. Paste the claim text.' });
+        try { const c = await extractClaim(String(body.url)); return send(res, 200, { ...c, existing: markets.has(c.id) }); }
+        catch (e) { return send(res, e.code === 'model_failed' ? 502 : 422, { error: e.code || 'extract_failed', message: e.message }); }
+      }
       const c = normalizeClaim(body.text);
       return send(res, c.ok ? 200 : 422, c.ok ? { ...c, existing: markets.has(c.id) } : { error: c.reason });
     }

@@ -1,0 +1,9 @@
+{
+  "name": "putup-judge",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Model judges for Put Up: read a source, answer TRUE or FALSE, sign the answer. Also turns a pasted link into a claim.",
+  "license": "MIT",
+  "scripts": { "test": "node --test \"test/*.test.js\"", "serve": "node src/serve.js", "rule": "node src/rule.js" }
+}

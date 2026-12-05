@@ -11,8 +11,8 @@ const registry = [
 ];
 const HASH = 'sha256:' + 'c'.repeat(64);
 
-async function boot(clock) {
-  const server = createApp({ registry, now: () => clock.t });
+async function boot(clock, extra = {}) {
+  const server = createApp({ registry, now: () => clock.t, ...extra });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = async (method, path, body) => {
@@ -59,9 +59,23 @@ test('bad input gets a clear error, not a crash', async () => {
   const { call, close } = await boot({ t: 0 });
   try {
     assert.equal((await call('POST', '/claims', { text: 'I like cats' })).status, 422);
-    assert.equal((await call('POST', '/claims', { url: 'https://example.com' })).body.error, 'url_extraction_not_built');
+    assert.equal((await call('POST', '/claims', { url: 'https://example.com' })).body.error, 'url_extraction_unavailable');
     assert.equal((await call('POST', '/markets', { text: 'BTC above $81,000 by 9 Dec', settleBy: 'soon' })).body.error, 'bad_settle_by');
     assert.equal((await call('GET', '/markets/nope')).status, 404);
     assert.equal((await call('GET', '/health')).body.ok, true);
+  } finally { close(); }
+});
+
+test('a link is turned into a claim by the extractor, and its failures are explained', async () => {
+  const extractClaim = async (url) => {
+    if (url.includes('down')) throw Object.assign(new Error('model unreachable'), { code: 'model_failed' });
+    if (url.includes('opinion')) throw Object.assign(new Error('no checkable claim'), { code: 'no_claim' });
+    return { text: 'Tether holds more than $120B in US Treasury bills.', id: '0123456789abcdef', settleOn: '2026-12-30', sourceUrl: url };
+  };
+  const { call, close } = await boot({ t: 0 }, { extractClaim });
+  try {
+    const ok = await call('POST', '/claims', { url: 'https://example.com/a' });
+    assert.equal(ok.status, 200); assert.equal(ok.body.settleOn, '2026-12-30'); assert.equal(ok.body.existing, false);
+    assert.deepEqual([(await call('POST', '/claims', { url: 'https://example.com/opinion' })).status, (await call('POST', '/claims', { url: 'https://example.com/down' })).status], [422, 502]);
   } finally { close(); }
 });

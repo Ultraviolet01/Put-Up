@@ -49,7 +49,17 @@ Requires Rust (stable).
    ```
    See: 11 tests pass, then a count of pm-AMM markets on Solana devnet.
 
-6. Run the linter:
+6. Run the judge tests (mocked models, no keys needed), then try a ruling with real models:
+   ```bash
+   cd services/judge && npm test
+   ANTHROPIC_API_KEY=... npm run rule -- --claim "<claim with a number or date>" --url https://<source page>
+   ```
+   See: 11 tests pass. The ruling prints each judge's answer and reason. With no key a judge prints
+   "no answer", and a ruling needs two matching answers from two different vendors. A second vendor:
+   set `OPENAI_API_KEY` and `JUDGE_OPENAI_MODEL`, or `GEMINI_API_KEY` and `JUDGE_GEMINI_MODEL`.
+   `npm run serve` starts the resolver with link-to-claim switched on.
+
+7. Run the linter:
    ```bash
    cargo clippy --all-targets
    ```
@@ -60,6 +70,7 @@ Requires Rust (stable).
 | Path | What | State |
 |---|---|---|
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
+| `services/judge` | Model judges (Anthropic, OpenAI, Gemini): read a source, answer, sign. Turns a pasted link into a claim | Built, tested with mocked models. Not yet run against real models |
 | `services/chain` | pm-AMM on devnet: market names, exact quotes, settle guard, browser bundle, seed and demo scripts | Built. 11 offline tests, plus a full devnet run (`demo-run.json`) |
 | `programs/putup` | Own Solana program | Dropped. We use pm-AMM |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory) | Built, tested |

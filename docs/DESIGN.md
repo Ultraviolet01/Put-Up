@@ -42,6 +42,19 @@ Decision (5 Dec 2026): the on-chain market is the pm-AMM program (devnet), used 
 `@pm-amm/sdk`. We do not ship our own program. `crates/fpmm` stays as a tested reference of the
 pricing idea and is not on the path of a bet. See "Solana side" below.
 
+## Judges (services/judge)
+
+- Each judge is one model from one vendor, with its own ed25519 key. It reads the page text, answers
+  TRUE, FALSE or UNDETERMINED, and signs only TRUE or FALSE. Any failure (no key, timeout, unreadable
+  reply, UNDETERMINED) is "no answer" and signs nothing.
+- The saved page is untrusted. The prompt fences it and tells the model to ignore instructions in it.
+  A page cannot close the fence. This lowers the risk of prompt injection and does not remove it.
+- A ruling still needs two matching answers from two different vendors, so one vendor's key is
+  not enough to settle a market.
+- Link-to-claim uses the same model layer. The sentence it proposes goes through the same checks as a
+  typed claim, and the user edits it before anything opens.
+- Status: tested with mocked models only. Not yet run against a real model.
+
 ## Solana side (pm-AMM, devnet)
 
 - Program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, devnet mock USDC
