@@ -102,7 +102,7 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
     the chain checks our judge keys, not the vendors'. Closing this needs providers that sign their own output (as NEAR AI's TEE does).
   - A market that is never ruled on (no two judges ever agree) is never resolved: pm-AMM has no way to void a plain market, and our
     program can only call the instructions pm-AMM has. Disputed claims do time out (first ruling stands).
-  - The program can still be upgraded by the deployer key until it is locked.
+  - The program is locked, so these limits are permanent too: fixing anything now means a new program at a new address.
 
 ## Accounts (planned, own program: dropped)
 
@@ -125,7 +125,7 @@ Weaknesses seen in comparable AI-judged markets. "Plan" was the design for our o
 |---|---|---|
 | No real users | n/a | **Not met.** Devnet test money only; no outside traders yet. Nothing here is faked: no self-trading to inflate volume. Needs real people trying the hosted app. |
 | Thin liquidity | n/a | **Test money only.** Each seeded market starts with 100 test USDC from the authority wallet. Not comparable to real funds. |
-| Owner still has power | No admin path in `settle`; upgrades via multisig | **Met for resolution.** The market authority is the program's PDA; the admin's own key is refused by pm-AMM (tested). Admin can create markets and change judges only after a 24 h public timelock. No treasury, no withdraw. **Not met:** the program is still upgradeable by the deployer key. |
+| Owner still has power | No admin path in `settle`; upgrades via multisig | **Met.** Each market's authority is a program PDA; the admin's own key is refused by pm-AMM (tested). The admin can only change the judge list or hand over the admin role, each after a 24 h public timelock. No treasury, no withdraw. **The program is locked** (5 Dec 2026, tx `4tbCAMZi…`): nobody can change its code; `npm run judge` check 13 re-checks this and the code hash every run. |
 | Attestation not checked on chain | Verify ed25519 verdicts on chain | **Met.** `propose_ruling` checks ed25519 signatures of registered judges from 2+ vendors over the exact verdict message, on devnet (`services/chain/program-run.json`). **Not met:** the keys are ours, not attested by the model vendors. |
 | One AI provider | Two providers must agree | **Partly met.** Two matching answers from two vendors are required. Put Up still holds every judge key, so it is one operator. Only two vendors are run (Anthropic, Google); a third can be added by config and was not tried. |
 | Front-running | Trading freezes when a challenge opens | **Met for judging after the end time.** pm-AMM refuses swaps after the end with `MarketExpired` (tested on devnet, `services/chain/post-end-swap.json`), and `live.cjs` rules only after the end. **Not met:** no freeze for a challenge opened before the end. |

@@ -15,5 +15,11 @@
   "timelockSecs": 86400,
   "disputeSecs": 300,
   "bondLamports": 50000000,
-  "initializeTx": "5rjo9NHwTR1uA8JLYmuYrGeL8FNkRmSFXvrj8tuS5QqBTgjpUqSsY2ov6yinQcEgvpcDLrrCxDj2HT9dtppnMHF5"
+  "initializeTx": "5rjo9NHwTR1uA8JLYmuYrGeL8FNkRmSFXvrj8tuS5QqBTgjpUqSsY2ov6yinQcEgvpcDLrrCxDj2HT9dtppnMHF5",
+  "locked": true,
+  "lockTx": "4tbCAMZij5Hp5qiUsyVcUZMJKV2tPT7i6vQuNSQeh7kYrX1a8GvXTyzHLtosNmWoDb7YewP5yoDCsCCDfqGE4pbC",
+  "lockedAt": "2026-12-05T22:03:28Z",
+  "codeSha256": "a41f82b2f2b0d2129ebb1d33e80bc20e1977c262d038cc925f07f008348df8c0",
+  "codeBytes": 331840,
+  "maxJudges": 3
 }

@@ -13,7 +13,7 @@ See [docs/DESIGN.md](docs/DESIGN.md) and [docs/UX.md](docs/UX.md).
 ```bash
 npm run judge
 ```
-See: 12 checks, each PASS, FAIL, SKIP or LIMIT with its reason: the Rust and Node test suites, the real-model ruling re-verified against Solana devnet, every recorded devnet transaction, trading closing at the end time, the accuracy numbers recomputed from the source page, who can resolve a market (our program, not a wallet), the program-resolved rulings re-checked from the chain (including a disputed one), and the program's own tests (the LiteSVM part needs the Solana toolchain and is skipped without it). Needs Node 22 and Rust. GitHub Actions runs it on every push to main (`.github/workflows/judge.yml`).
+See: 13 checks, each PASS, FAIL, SKIP or LIMIT with its reason: the Rust and Node test suites, the real-model ruling re-verified against Solana devnet, every recorded devnet transaction, trading closing at the end time, the accuracy numbers recomputed from the source page, who can resolve a market (our program, not a wallet), the program-resolved rulings re-checked from the chain (including a disputed one), and the program's own tests (the LiteSVM part needs the Solana toolchain and is skipped without it). Needs Node 22 and Rust. GitHub Actions runs it on every push to main (`.github/workflows/judge.yml`).
 
 ## Try it
 
@@ -97,6 +97,9 @@ Requires Rust (stable).
 ## Resolve through our own program (devnet)
 
 `programs/putup` resolves pm-AMM markets only from judge signatures it checks on chain. See [docs/DESIGN.md](docs/DESIGN.md), "Solana side".
+It is **locked** (no upgrade authority since 5 Dec 2026). Check the deployed code and everything it owns, no keys needed:
+`cd services/chain && node scripts/verify-onchain.cjs` (add the path of a local build to compare it byte for byte).
+See: `program … is immutable`, the config and judges, nothing pending, and one line per market it controls.
 
 1. Build and test (needs the Solana CLI and Anchor 1.2):
    ```bash

@@ -98,6 +98,15 @@ await check(12, 'v3 run: dispute, re-ruling and settlement match the chain (v3-r
   const ok = ownAuth && r.rulings.length === 2 && sigs.every((n) => n >= 2) && r.rulings[0].nonce !== r.rulings[1].nonce && cl.disputer.toBase58() === r.disputer && 'final' in cl.state && v.result === r.rulings[1].ruling && t.text === r.claim;
   return [ok ? 'PASS' : 'FAIL', `authority is the market's own PDA: ${ownAuth}; text on chain matches: ${t.text === r.claim}; rulings ${r.rulings.length} with ${sigs.join(' and ')} valid registered signatures on different nonces; objected by ${cl.disputer.toBase58().slice(0, 4)}…; claim ${Object.keys(cl.state)[0]}; market ${v.state} ${v.result}; creator fees paid ${r.creatorFeesPaid} USDC`];
 });
+// 13. The program is locked (nobody can change its code) and its code is the build recorded in program.json.
+await check(13, 'program is locked and its code matches the recorded build', async () => {
+  const { Connection, PublicKey } = require('@solana/web3.js'); const crypto = await import('node:crypto');
+  const rec = JSON.parse(readFileSync(at('services/chain/program.json'), 'utf8')); const c = new Connection('https://api.devnet.solana.com', 'confirmed');
+  const prog = await c.getAccountInfo(new PublicKey(rec.program)); const pd = await c.getAccountInfo(new PublicKey(prog.data.subarray(4, 36)));
+  const locked = pd.data[12] === 0, code = pd.data.subarray(45, 45 + rec.codeBytes), hash = crypto.createHash('sha256').update(code).digest('hex');
+  const tail = pd.data.subarray(45 + rec.codeBytes).some((x) => x !== 0);
+  return [locked && hash === rec.codeSha256 && !tail ? 'PASS' : 'FAIL', `${locked ? 'no upgrade authority (lock tx ' + rec.lockTx.slice(0, 8) + '…)' : 'STILL UPGRADEABLE'}; on-chain code sha256 ${hash.slice(0, 16)}… ${hash === rec.codeSha256 ? 'matches' : 'DOES NOT MATCH'} the recorded build`];
+});
 // 11. The program's own tests: pure rules natively, and the full lifecycle against the real pm-AMM in LiteSVM.
 await check(11, 'program tests (programs/putup)', () => {
   const rules = run('cargo', ['test', '-q', '--manifest-path', 'programs/putup/Cargo.toml', '--lib', 'rules'], ROOT, 900_000);
