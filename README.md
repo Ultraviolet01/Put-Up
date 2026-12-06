@@ -2,6 +2,8 @@
 
 **Paste a link. It becomes a prediction market. Two AI judges settle it, and a locked Solana program checks their signatures.**
 
+Demo video (under 3 min): **https://youtu.be/k9mn1Pxu544**
+
 Live demo: **https://putup-app.vercel.app** · Solana devnet, test money only · Built for the [Solana Perps and Prediction Markets hackathon](https://hackathons.solana.com/hackathons/perps-and-prediction-markets)
 
 ![Put Up: paste a link, the claim is pulled out, then a $1 bet on devnet](docs/demo.gif)

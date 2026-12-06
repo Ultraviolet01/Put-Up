@@ -34,7 +34,7 @@ The main track asks one question: could this be a real product that people will 
 5. Quality of execution. See: `npm run judge` (13 checks, run on every push), 32 program tests including attacks and a stress run (`cd programs/tests && npm test`), both programs locked (`node services/chain/scripts/treasury.cjs`, `node services/chain/scripts/verify-onchain.cjs`).
 6. What is new: everything here was started on 5 Dec 2026 (see "Built during the hackathon" below).
    Open-source parts we use: pm-AMM and `@pm-amm/sdk`, Anchor, `@solana/web3.js`, esbuild, Playwright and axe-core (tests only), and the card fonts (`app/fonts-LICENSE.txt`).
-7. Not done: a demo video (not recorded yet), mainnet, and a third-party audit. We are not entering the pm-AMM sponsor bounty (it weighs real on-chain traction most).
+7. Not done: mainnet and a third-party audit. Demo video: https://youtu.be/k9mn1Pxu544. We are not entering the pm-AMM sponsor bounty (it weighs real on-chain traction most).
 
 ## Try it
 
