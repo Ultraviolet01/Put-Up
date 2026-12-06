@@ -680,7 +680,8 @@ function liveDraft(q) {
     const d = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     LD = { q, status: isLink ? "reading" : "ready", text: isLink ? "" : (q || ""), source: isLink ? q : "", by: d, liq: LIVE.minPoolUsd, err: "", note: "" };
     if (isLink) LIVE.readLink(q).then((c) => { if (LD.q !== q) return; const post = /^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status\//i.test(q);
-      Object.assign(LD, { status: "ready", text: c.text, by: c.settleOn || LD.by, source: post ? "" : c.sourceUrl || q, post, note: c.note || "" }); if (location.hash === "#check") liveDraft(q); })
+      const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10), known = !c.settleOn || c.settleOn < tomorrow; // nothing left to bet on if the answer is already known
+      Object.assign(LD, { status: "ready", text: c.text, by: known ? LD.by : c.settleOn, known, source: post ? "" : c.sourceUrl || q, post, note: c.note || "" }); if (location.hash === "#check") liveDraft(q); })
       .catch((e) => { if (LD.q !== q) return; Object.assign(LD, { status: "error", err: e.message, code: e.code }); if (location.hash === "#check") liveDraft(q); });
   }
   if (LD.status === "reading") { view.innerHTML = `${back}<h1>Reading the page</h1><p class="lede" role="status">An AI model is looking for one claim on that page that can be checked by a date. This takes a few seconds.</p><div class="skel"></div>`; return; }
@@ -689,7 +690,8 @@ function liveDraft(q) {
     too_many_links: ["Too many links from you in the last hour.", "Write the claim below instead."], site_refused: ["That site does not let automated readers in.", "Many paywalled or bot-protected sites do this. Write the claim below, or paste another page that says the same thing."],
     not_found: ["That page was not found.", "Check the link, or write the claim below."], post_not_found: ["That post on X was not found.", "It may be deleted or private. Write the claim below."],
     too_large: ["That page is too large to read.", "Paste a shorter page, or write the claim below."], https_only: ["Only https links can be read.", "Write the claim below."], redirect_not_followed: ["That link redirects somewhere else.", "Paste the final page's address, or write the claim below."] }[LD.code] || ["We couldn't read that link.", "Write the claim below, with a number or a date."];
-  const banner = LD.status === "error" ? `<div class="frozen" role="alert"><b>${esc(why[0])}</b> ${esc(why[1])}</div>` : "";
+  const known = LD.status === "ready" && LD.known ? `<div class="frozen" role="alert"><b>This looks like something that has already happened, so there is nothing to bet on.</b> A market needs an outcome nobody knows yet. Rewrite the claim as what will happen next, for example “… will happen by 31 Dec 2026”, and pick the settle date.</div>` : "";
+  const banner = known || LD.status === "error" ? (known || `<div class="frozen" role="alert"><b>${esc(why[0])}</b> ${esc(why[1])}</div>`) : "";
   view.innerHTML = `<div class="cols"><div class="col-a">${back}<h1>Check the claim</h1>${banner}
     ${banner ? "" : `<p class="lede">${isLink && LD.status === "ready" ? "An AI model pulled one sentence you can check. Edit it if it is off." : "Make it something with a date or a number, so it can be settled."}</p>`}
     <label class="label" for="claim">Claim</label><textarea id="claim" aria-describedby="warn">${esc(LD.text)}</textarea><p id="warn" class="note" role="status"></p>
