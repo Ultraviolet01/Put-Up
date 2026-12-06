@@ -248,6 +248,23 @@ Checks anyone can run (no keys):
 
 Not verified: a third vendor, pages behind logins or scripts, a fixed hash (the Fed page hash changes on each fetch), a ruling that goes against the crowd, and one run only per case. Prompt injection: 16 pages with injected orders, no wrong ruling, one run. Markets made by `live.cjs` and earlier (wallet authority) are resolved by one key; markets made through `programs/putup` are resolved only after the program checks the judges' signatures on chain.
 
+## Roadmap
+
+Nothing below is built yet. Each line says what we saw that makes it next, so it can be checked against this README.
+
+| Next | Why | What it takes |
+|---|---|---|
+| Mainnet with real USDC | Everything runs on devnet with test money; the programs are locked, so mainnet means deploying fresh copies | New program IDs, a real-USDC mint in the rewards config, and an audit first |
+| Third-party audit of both programs | Only our own tests and attacks so far (`programs/tests`) | An outside review of `programs/putup` and `programs/rewards` before real money |
+| Bet from a post on X | Markets start from a pasted link but betting needs the site | A Solana Action ("Blink") that opens the market's ticket from a link |
+| A third judge vendor | A ruling needs two vendors; a third makes one outage or one wrong model less likely | Add it to the judge list through the 24-hour timelock; the program allows 3 judges |
+| Traction on the markets list | `vol` and trader counts are not shown because the app does not read trade history yet | Read swaps per market (the logic is in `services/chain/scripts/traction.cjs`) and show them on each row |
+| Reader fixes | Pages about past events get today as the settle date; some sites (AP News, Reuters) refuse the reader; the 20-links-per-hour limit is per Vercel instance | A "settles on" date from the claim, a fallback for refused sites, and a shared limit |
+| Auto-claim for winners | Other apps credit winnings on settlement; ours needs a Claim press | A keeper that calls the claim for every winner after settlement |
+| More liquidity by default | New markets can end up with an empty pool, and a funder cannot be paid fees on bets made outside the app | A minimum starting pool, a top-up from the treasury for featured markets, and fees on every bet (needs a new program) |
+| Markets linked to Kalshi or Polymarket | A claim that already trades elsewhere does not need new judges | The mock screen exists in the prototype only; it is not wired to anything |
+| Look into pm-AMM refusing bets | On a long-lived market pm-AMM returned `InsufficientVault` with about 10,000 USDC in its vault (found 5 Dec) | A reproduction to hand to the pm-AMM team |
+
 ## Built during the hackathon
 
 Everything in this repository was started on 5 Dec 2026, inside the hackathon window.
