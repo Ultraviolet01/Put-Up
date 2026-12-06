@@ -66,19 +66,6 @@ Stack: Solana (devnet), Anchor 1.2, pm-AMM and `@pm-amm/sdk`, `@solana/web3.js`,
 
 Every run step and recorded result is in [docs/DETAILS.md](docs/DETAILS.md).
 
-## How it compares
-
-As of 6 Dec 2026, from public docs and reports (partial research; "not documented" means our sources did not say). Sources: [Jupiter Predict docs](https://docs.jup.ag/user-docs/trade/predict/faq), [Polymarket resolution docs](https://docs.polymarket.com/developers/resolution/UMA), [Kalshi on Solana](https://news.kalshi.com/p/kalshi-solana-tokenized-predictions), [The Block on Drift](https://www.theblock.co/post/396361).
-
-| | Who decides the outcome | Verified on Solana | Anyone can create | Fees | Minimum |
-|---|---|---|---|---|---|
-| **Put Up** | Two AI judges from different companies | Both signatures checked by a locked program | Yes, from a link | 2% pm-AMM (half to the creator); +1% to pool funders and +0.5% to Put Up on bets made in the app | $1 |
-| Jupiter Predict | The market source (mainly Polymarket) | Some results recorded on chain, others settled by the integration | No | Polymarket's fee plus a 2% Jupiter builder fee | $5 |
-| Kalshi on Solana (DFlow) | Kalshi, off chain | Tokens redeem after settlement; the decision is off chain | No (Kalshi-listed) | Not documented | Not documented |
-| Polymarket (reference) | UMA optimistic oracle, token-holder vote if disputed | On Polygon, not Solana | No (curated) | Taker fees | Not documented |
-
-We found no other live system that combines chain-verified signatures with judges from several vendors. The search was partial, so read that as "we found none", not "none exists".
-
 ## What "verified on chain" does and does not prove
 
 It proves the verdict bytes were signed by the registered judge keys, and that nobody swapped the outcome afterwards. It does **not** prove the verdict is true. You still trust the two judge keys, the model vendors, and the page the judges read. Two models from different companies can make the same mistake (studies of other models measured 0.53 to 0.69 error correlation), so agreement is weaker evidence than it looks. The admin can change the judge list, but only through a public 24-hour wait. Programs are not audited.
