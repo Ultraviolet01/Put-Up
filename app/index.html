@@ -678,7 +678,7 @@ function liveDraft(q) {
   const isLink = /^https?:\/\//.test(q || "");
   if (!LD || LD.q !== q) {
     const d = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-    LD = { q, status: isLink ? "reading" : "ready", text: isLink ? "" : (q || ""), source: isLink ? q : "", by: d, liq: 10, err: "", note: "" };
+    LD = { q, status: isLink ? "reading" : "ready", text: isLink ? "" : (q || ""), source: isLink ? q : "", by: d, liq: LIVE.minPoolUsd, err: "", note: "" };
     if (isLink) LIVE.readLink(q).then((c) => { if (LD.q !== q) return; const post = /^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status\//i.test(q);
       Object.assign(LD, { status: "ready", text: c.text, by: c.settleOn || LD.by, source: post ? "" : c.sourceUrl || q, post, note: c.note || "" }); liveDraft(q); })
       .catch((e) => { if (LD.q !== q) return; Object.assign(LD, { status: "error", err: e.message, code: e.code }); liveDraft(q); });
@@ -698,7 +698,7 @@ function liveDraft(q) {
     <label class="label" for="srcu">Source the judges will read</label><input id="srcu" type="url" value="${esc(LD.source)}" placeholder="https://…" aria-describedby="srcu-note">
     <p class="note" id="srcu-note">${LD.post ? "A post makes a claim; it rarely shows the answer. Add the page that will show it on the settle date, for example an official data page." : "The page the judges will read on the settle date to decide it."}</p></div>
     <div class="col-b sticky"><div class="label" style="margin-top:24px">Open it on Put Up</div>
-    <label class="label" for="liq">Starting pool (test USDC)</label><div class="stake"><span aria-hidden="true">$</span><input id="liq" type="text" inputmode="decimal" value="${LD.liq}"></div>
+    <label class="label" for="liq">Starting pool (test USDC)</label><div class="stake"><span aria-hidden="true">$</span><input id="liq" type="text" inputmode="decimal" value="${LD.liq}" aria-describedby="liq-note"></div><p id="liq-note" class="hint">At least $${LIVE.minPoolUsd}, so a $10 bet moves the price only a few points. It is your money in the pool: the pool earns fees but can end up holding mostly the losing side.</p>
     <table class="sum"><tr><td>Who can settle it</td><td>Only Put Up's program, from two judges' signatures</td></tr><tr><td>You pay</td><td>about 0.065 devnet SOL to open it, plus the pool</td></tr><tr><td>You earn</td><td>1% of every bet on it</td></tr><tr><td>Starting odds</td><td>50¢ / 50¢</td></tr></table>
     <p class="note">The pool lets people bet from the start. You can take it back while betting is open, from My bets → My markets.</p>
     <button class="block" id="open">${S.wallet ? "Open it" : "Connect a wallet to open it"}</button></div></div>`;
@@ -706,15 +706,15 @@ function liveDraft(q) {
   let dup = null;
   const check = async () => {
     sync(); const n = await LIVE.normalizeClaim(LD.text); dup = n.ok ? Object.values(MARKETS).find((m) => m.claimId === n.id && m.status !== "settled") : null;
-    const msg = !n.ok ? checkable(LD.text) || "This claim cannot be settled." : dup ? "" : /\?\s*$/.test(LD.text) ? "Write it as a statement that is true or false, not a question." : !/^https:\/\//.test(LD.source) ? "Add the https link the judges should read." : !(LD.liq >= 5 && LD.liq <= 1000) ? "The starting pool must be $5 to $1,000." : LD.by < minDate ? "Pick a date from tomorrow on." : "";
+    const msg = !n.ok ? checkable(LD.text) || "This claim cannot be settled." : dup ? "" : /\?\s*$/.test(LD.text) ? "Write it as a statement that is true or false, not a question." : !/^https:\/\//.test(LD.source) ? "Add the https link the judges should read." : !(LD.liq >= LIVE.minPoolUsd && LD.liq <= 1000) ? `The starting pool must be $${LIVE.minPoolUsd} to $1,000.` : LD.by < minDate ? "Pick a date from tomorrow on." : "";
     $("#warn").innerHTML = dup ? `This claim is already open. <a href="#market-${dup.id}">Go to that market</a>.` : esc(msg); $("#open").disabled = !!msg || !!dup;
   };
   ["#claim", "#by", "#srcu", "#liq"].forEach((k) => ($(k).oninput = check)); check();
   $("#open").onclick = () => {
-    if (!S.wallet) return openConnect(); sync(); let opened = null;
-    runTx({ exec: async () => { const r = await LIVE.openMarket({ text: LD.text, source: LD.source, endDate: LD.by, liquidityUsd: LD.liq }); if (r.existing) throw new Error("This claim is already open."); opened = r.id; return r; },
+    if (!S.wallet) return openConnect(); sync(); let opened = null, poolFailed = false;
+    runTx({ exec: async () => { const r = await LIVE.openMarket({ text: LD.text, source: LD.source, endDate: LD.by, liquidityUsd: LD.liq }); if (r.existing) throw new Error("This claim is already open."); opened = r.id; poolFailed = !!r.poolFailed; return r; },
       title: "Open this market", rows: [["Claim", LD.text.slice(0, 40) + (LD.text.length > 40 ? "…" : "")], ["Settles", LD.by], ["Starting pool", usd(LD.liq)]],
-      apply: async () => { await refreshLive(); LD = null; if (opened) location.hash = "#market-" + opened; }, doneText: "Your market is open. It is on chain now, and only Put Up's program can settle it." });
+      apply: async () => { await refreshLive(); LD = null; if (opened) location.hash = "#market-" + opened; }, get doneText() { return poolFailed ? "Your market is open, but the starting pool did not go in, so betting is off until someone funds it. You can do it on the next page." : "Your market is open. It is on chain now, and only Put Up's program can settle it."; } });
   };
 }
 

@@ -30,7 +30,7 @@ const RCONFIG = rpda(Buffer.from('config')), rpool = (market) => rpda(Buffer.fro
 const readRewards = new Program(rewardsIdl, { connection: conn }); const FUNDER_BPS = 100, PLATFORM_BPS = 50, SCALE = 10n ** 18n;
 const lpPda = (market, owner) => PublicKey.findProgramAddressSync([Buffer.from('lp'), market.toBuffer(), owner.toBuffer()], programId)[0];
 const rewardsProgram = () => new Program(rewardsIdl, new AnchorProvider(conn, wallet, { commitment: 'confirmed' }));
-const MICRO = 1_000_000, DAY = 86400;
+const MICRO = 1_000_000, DAY = 86400, MIN_POOL_USD = 25; // $25 so a $10 bet moves the price by only a few points (measured on devnet)
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem('putup.' + k)); } catch { return null; } }, set: (k, v) => localStorage.setItem('putup.' + k, JSON.stringify(v)) };
 
 // The browser Buffer has no 'base64url' encoding, so judge keys are converted from base64 by hand (see toString calls).
@@ -254,6 +254,7 @@ async function readLink(url) {
 }
 /** Open a market through Put Up's program with the connected wallet, then seed its pool. Returns the market id in the app. */
 async function openMarket({ text, source, endDate, liquidityUsd }) {
+  if (!(liquidityUsd >= MIN_POOL_USD && liquidityUsd <= 1000)) throw Object.assign(new Error(`The starting pool must be $${MIN_POOL_USD} to $1,000.`), { code: 'bad_pool' });
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
   const n = await normalizeClaim(text); if (!n.ok) throw Object.assign(new Error('That claim cannot be settled: ' + n.reason.replace(/_/g, ' ') + '.'), { code: n.reason });
   const dup = markets.find((m) => m.claimId === n.id && m.status !== 'settled'); if (dup) return { existing: dup.id };
@@ -265,9 +266,11 @@ async function openMarket({ text, source, endDate, liquidityUsd }) {
       vault: deriveMarketVault(programId, market), yesMetadata: deriveMetadataPda(yesMint, METAPLEX_PROGRAM_ID), noMetadata: deriveMetadataPda(noMint, METAPLEX_PROGRAM_ID),
       tokenMetadataProgram: METAPLEX_PROGRAM_ID, systemProgram: SystemProgram.programId, tokenProgram: TOKEN_PROGRAM_ID, rent: SYSVAR_RENT_PUBKEY, pmAmmProgram: programId })
     .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 })]).rpc();
-  const lq = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(liquidityUsd * MICRO), collateralMint: mint }), await syncIx(market)]);
+  // The market is already on chain. If the pool deposit fails (network, wallet), say so: the market has no liquidity until someone funds it.
+  let lq = null, poolError = null;
+  try { lq = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), await client.ix.depositLiquidity({ signer: wallet.publicKey, market, amount: Math.round(liquidityUsd * MICRO), collateralMint: mint }), await syncIx(market)]); } catch (e) { poolError = e; }
   await loadMarkets(); const m = markets.find((x) => x.pda === market.toBase58());
-  return { signature: sig, liquiditySignature: lq, id: m && m.id };
+  return { signature: sig, liquiditySignature: lq, id: m && m.id, poolFailed: !!poolError, poolError: poolError ? String(poolError.message || poolError).slice(0, 160) : null };
 }
 const signer = () => { if (!wallet) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' }); return new Program(putupIdl, new AnchorProvider(conn, wallet, { commitment: 'confirmed' })); };
 /** Object to a proposed ruling: posts the bond. The claim then needs every judge to sign again. */
@@ -339,4 +342,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, poolInfo, rulingEvidence, fundMarket, funderOverview, syncFunder, treasuryInfo, collectTreasury, acceptAdmin, claimFunderFees, rewardsInfo: () => ({ program: REWARDS.toBase58(), config: RCONFIG.toBase58(), funderPct: FUNDER_BPS / 100, platformPct: PLATFORM_BPS / 100 }), address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { minPoolUsd: MIN_POOL_USD, wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, poolInfo, rulingEvidence, fundMarket, funderOverview, syncFunder, treasuryInfo, collectTreasury, acceptAdmin, claimFunderFees, rewardsInfo: () => ({ program: REWARDS.toBase58(), config: RCONFIG.toBase58(), funderPct: FUNDER_BPS / 100, platformPct: PLATFORM_BPS / 100 }), address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };

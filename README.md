@@ -259,7 +259,7 @@ Nothing below is built yet. Each line says what we saw that makes it next, so it
 | Bet from a post on X | Markets start from a pasted link but betting needs the site | A Solana Action ("Blink") that opens the market's ticket from a link |
 | A third judge vendor | A ruling needs two vendors; a third makes one outage or one wrong model less likely | Add it to the judge list through the 24-hour timelock; the program allows 3 judges |
 | Traction on the markets list | `vol` and trader counts are not shown because the app does not read trade history yet | Read swaps per market (the logic is in `services/chain/scripts/traction.cjs`) and show them on each row |
-| More liquidity by default | New markets can end up with an empty pool, and a funder cannot be paid fees on bets made outside the app | A minimum starting pool, a top-up from the treasury for featured markets, and fees on every bet (needs a new program) |
+| More liquidity by default | A funder cannot be paid fees on bets made outside the app, and nothing tops up a thin pool on its own | Fees on every bet need a new program (the rewards program is locked); a treasury top-up for featured markets needs the admin wallet to send USDC. Done on 6 Dec: a $25 minimum starting pool, and a clear message when a new market's pool does not go in |
 
 ## Built during the hackathon
 
