@@ -135,6 +135,8 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
 - `claim` syncs, then pays everything owed to a USDC account the signer owns. Only the funder can claim; nothing is paid out beyond
   what came in (tested at every step of a 300-step random run).
 - Admin: can only move platform fees out of the treasury. No instruction touches reward vaults.
+- Admin handover (`propose_admin`, `accept_admin`, `cancel_admin`): the new key must sign to accept, and only after a public 24-hour
+  wait. The pending handover lives in its own `handover` PDA so the config account keeps its layout.
 - Limits: bets placed outside the app skip the fee; funding right before a big bet and leaving right after is possible (normal
   liquidity provision, with the pool's price risk); not locked yet; no third-party audit.
 
