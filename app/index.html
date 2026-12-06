@@ -295,7 +295,7 @@
   }
   @media (min-width: 1024px) { .rows.mk .mk-main .claim { margin: 0; } .rows.mk .mkrow .sub { margin: 6px 0 0; } .rows.mk .mkrow .go { text-align: right; } }
   #wbtn { white-space: nowrap; } .logo { white-space: nowrap; }
-  @media (max-width: 759px) { #wbtn .bal, .net .nx { display: none; } }
+  @media (max-width: 759px) { #wbtn .ad, #wbtn .dot, .net .nx { display: none; } }
   .apphead { margin: 6px 0 22px; max-width: 760px; } h1.pagetitle { font: 700 30px/1.1 var(--serif); letter-spacing: -.02em; margin: 6px 0 14px; }
   .land .apphead form.quick-paste { display: block; margin-top: 0; } .apphead { margin-top: 18px; }
   .pasterow { display: flex; gap: 8px; flex-wrap: wrap; } .pasterow input { flex: 1 1 260px; } .pasterow button { flex: 0 0 auto; }
@@ -310,7 +310,9 @@
   .towin { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 12px 0 2px; } .towin:empty { display: none; }
   .towin span { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); } .towin b { font: 700 32px/1 var(--serif); color: var(--yes-fg); } .towin small { flex: 1 1 100%; font: 13px var(--mono); color: var(--mute); }
   .panel.position { border-style: dashed; }
-  @media (max-width: 759px) { .hide-m { display: none; } }
+  .fundbanner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 6px 0 14px; padding: 12px 14px; border: 1.5px solid var(--warn); border-radius: 10px; background: var(--warnbg); color: var(--warntext); }
+  .fundbanner p { margin: 0; flex: 1 1 220px; } .fundbanner button { flex: 0 0 auto; }
+  @media (max-width: 759px) { .fundbanner button { flex: 1 1 100%; } }
   #wallet-slot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
   /* Buttons size to their label; they only go full width where that is the job (a ticket's main action, a phone). */
   #claimall { width: auto; min-width: 240px; }
@@ -327,6 +329,7 @@
     <span class="net" role="status">devnet<span class="nx"> · test money</span></span>
     <div id="wallet-slot"></div>
   </header>
+  <div id="fund-banner" hidden></div>
   <main id="view" tabindex="-1"></main>
   <footer id="foot"></footer>
   <details class="proto"><summary>Prototype controls (not part of the product)</summary>
@@ -496,7 +499,7 @@ function openWallet() {
       <div class="btnrow"><button class="ghost" id="sh-disc">Disconnect</button><button id="sh-close">Close</button></div>`);
     $("#sh-close").onclick = closeSheet;
     $("#sh-copy").onclick = async () => { try { await navigator.clipboard.writeText(S.wallet.full); $("#w-msg").textContent = "Address copied."; } catch { $("#w-msg").textContent = "Couldn't copy. Select the address above."; } };
-    $("#sh-usdc").onclick = async () => { $("#w-msg").textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); renderHeader(); $("#w-msg").textContent = "Done. 1,000 test USDC sent."; } catch (e) { $("#w-msg").textContent = friendly(e); } };
+    $("#sh-usdc").onclick = async () => { $("#w-msg").textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); renderHeader(); $("#w-msg").textContent = `Done. You now have ${usd(S.wallet.usdc)} test USDC.`; } catch (e) { $("#w-msg").textContent = friendly(e); } };
     $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; S.admin = false; closeSheet(); renderHeader(); if (inApp()) location.hash = "#welcome"; else onWallet(); toast("Wallet disconnected."); };
     return;
   }
@@ -505,10 +508,28 @@ function openWallet() {
   $("#sh-close").onclick = closeSheet;
   $("#sh-disc").onclick = () => { S.wallet = null; S.admin = false; closeSheet(); renderHeader(); if (inApp()) location.hash = "#welcome"; else onWallet(); toast("Wallet disconnected."); };
 }
+/** Ask the devnet faucet for 1,000 test USDC, then say what the balance is now. */
+async function getTestUsdc() {
+  await LIVE.faucet(); await refreshLive(); renderHeader();
+  toast(`Done. You now have ${usd(S.wallet.usdc)} test USDC.`);
+}
+const LOW_USDC = 5;
+/** First-run and low-balance prompt: shown where people look (top of the page), only when a bet would not fit. */
+function renderFundBanner() {
+  const el = $("#fund-banner"); if (!el) return;
+  const need = !!(LIVE && S.wallet && inApp() && S.wallet.usdc < LOW_USDC);
+  if (!need) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="fundbanner" role="region" aria-label="Test USDC"><p><b>You have ${usd(S.wallet.usdc)} test USDC.</b> Get 1,000 to start betting. It is free test money.</p><button id="fb-get">Get 1,000 test USDC</button></div>`;
+  $("#fb-get").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "Asking the faucet…"; try { await getTestUsdc(); } catch (err) { toast(friendly(err)); b.disabled = false; b.textContent = "Get 1,000 test USDC"; } };
+}
 function renderHeader() {
-  $("#wallet-slot").innerHTML = !inApp() ? `<a class="btn small" id="enter-top" href="#home">Enter the market</a>` : S.wallet ? `${LIVE ? `<button class="ghost small hide-m" id="hdr-usdc" title="Get 1,000 test USDC from the devnet faucet">+ Test USDC</button> ` : ""}<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}: open wallet, get test USDC or disconnect">${S.wallet.addr}<span class="bal"> · ${usd(S.wallet.usdc)}</span> <span aria-hidden="true">▾</span></button>` : `<button class="small" id="wbtn">Connect</button>`;
+  const w = S.wallet;
+  $("#wallet-slot").innerHTML = !inApp() ? `<a class="btn small" id="enter-top" href="#home">Enter the market</a>`
+    : w ? `<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${w.addr}, balance ${usd(w.usdc)}: open the wallet to get test USDC or disconnect"><span class="ad">${w.addr}</span><span class="dot"> · </span><span class="bal">${usd(w.usdc)}</span> <span aria-hidden="true">▾</span></button>`
+    : `<button class="small" id="wbtn">Connect</button>`;
   const wb = $("#wbtn"); if (wb) wb.onclick = () => (S.wallet ? openWallet() : openConnect());
-  const hu = $("#hdr-usdc"); if (hu) hu.onclick = async () => { hu.disabled = true; hu.textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); toast("1,000 test USDC sent to your wallet."); } catch (e) { toast(friendly(e)); } renderHeader(); route(); };
+  renderFundBanner();
   renderNav();
 }
 /** Two halves. Outside (landing, How it works, Docs): How it works and Docs. Inside the app (markets, bets, funding): Markets, My bets, Funding only. */
@@ -769,7 +790,8 @@ function market(m) {
       <tr><td>Pays out if ${w.toLowerCase()}</td><td>${usd(shares)}</td></tr><tr><td>Profit if ${w.toLowerCase()}</td><td>${usd(shares - stake)}</td></tr>`;
     $("#towin").innerHTML = `<span>To win</span><b>${usd(shares)}</b><small>if ${w.toLowerCase()} · profit ${usd(shares - stake)} · you pay ${usd(stake + extra)} in total</small>`;
     const short = S.wallet && stake + extra > S.wallet.usdc;
-    $("#amt-note").textContent = short ? `You have ${usd(S.wallet.usdc)} in this wallet. Lower the stake.` : $("#amt-note").dataset.err || "";
+    $("#amt-note").innerHTML = short ? `You have ${usd(S.wallet.usdc)} in this wallet. Lower the stake${LIVE ? `, or <button class="linkbtn" id="amt-faucet">get 1,000 test USDC</button>` : ""}.` : esc($("#amt-note").dataset.err || "");
+    const af = $("#amt-faucet"); if (af) af.onclick = async () => { af.disabled = true; af.textContent = "asking the faucet…"; try { await getTestUsdc(); route(); } catch (e) { toast(friendly(e)); af.disabled = false; af.textContent = "get 1,000 test USDC"; } };
     bet.disabled = !!short || !!(S.wallet && S.wrong);
     bet.textContent = short ? "Not enough balance" : `Put up ${usd(stake)} on ${w}`;
   };
