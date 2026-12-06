@@ -8,7 +8,7 @@ import { AnchorProvider, Program, BN } from '@anchor-lang/core';
 import putupIdl from './putup-idl.json';
 import rewardsIdl from './rewards-idl.json';
 import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from '@solana/spl-token';
-import { PmAmmClient, deriveMarketPda, deriveYesMint, deriveNoMint, deriveMarketVault, deriveMetadataPda, METAPLEX_PROGRAM_ID } from '@pm-amm/sdk';
+import { PmAmmClient, PROTOCOL_DAO, deriveMarketPda, deriveYesMint, deriveNoMint, deriveMarketVault, deriveMetadataPda, METAPLEX_PROGRAM_ID } from '@pm-amm/sdk';
 import { normalizeClaim } from './claimid.js';
 import claims from '../claims.json';
 import { PROGRAM_ID, USDC_MINT, DEVNET_RPC, FAUCET_URL, assertDevnet } from './config.cjs';
@@ -302,7 +302,12 @@ async function buy(m, side, stakeUsd) {
   const feeIx = await rewardsProgram().methods.payFee(new BN(q.raw)).accountsStrict({ bettor: wallet.publicKey, config: RCONFIG, market, pool, bettorToken: getAssociatedTokenAddressSync(mint, wallet.publicKey),
     vault, treasury: getAssociatedTokenAddressSync(mint, RCONFIG, true), tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId }).instruction();
   const swapIx = await client.ix.swap({ signer: wallet.publicKey, market, direction: side === 'YES' ? 'usdcToYes' : 'usdcToNo', amountIn: q.raw, minOutput: q.minOut, creatorAuthority: m.account.authority, collateralMint: mint });
-  const sig = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, vault, pool, mint), feeIx, swapIx]);
+  // The wallet's YES and NO token accounts must exist before pm-AMM's swap: create them if needed (no-op when they exist).
+  const yesMint = m.account.yesMint, noMint = m.account.noMint, me = wallet.publicKey;
+  const ata = (mt, owner) => createAssociatedTokenAccountIdempotentInstruction(me, getAssociatedTokenAddressSync(mt, owner, true), owner, mt);
+  // Also the fee receivers' USDC accounts (the market's creator authority and pm-AMM's DAO), which a brand-new market may not have yet.
+  const ataIxs = [ata(yesMint, me), ata(noMint, me), ata(mint, m.account.authority), ata(mint, PROTOCOL_DAO)];
+  const sig = await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), createAssociatedTokenAccountIdempotentInstruction(me, vault, pool, mint), ...ataIxs, feeIx, swapIx]);
   const key = 'bets:' + wallet.publicKey.toBase58(), all = store.get(key) || [];
   all.push({ claimId: m.claimId, side, stake: stakeUsd, shares: q.shares, sig }); store.set(key, all); // shares: for the entry price on the share card
   return { signature: sig, shares: q.shares };

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 600" width="1040" height="600" font-family="ui-sans-serif, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title>Put Up architecture</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1a17"/></marker>
+    <style>
+      .box{fill:#fbf9f3;stroke:#1b1a17;stroke-width:1.5}
+      .chain{fill:#eef5f0;stroke:#1f6b46;stroke-width:1.5}
+      .ext{fill:#ffffff;stroke:#8f8878;stroke-width:1.5;stroke-dasharray:5 4}
+      .t{font-size:15px;font-weight:700;fill:#1b1a17}
+      .s{font-size:12px;fill:#6d675b}
+      .l{font-size:12px;fill:#1b1a17}
+      .h{font-size:12px;font-weight:700;letter-spacing:.08em;fill:#6d675b}
+      .ln{stroke:#1b1a17;stroke-width:1.4;fill:none;marker-end:url(#a)}
+      .lk{stroke:#1f6b46;stroke-width:2;fill:none;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1040" height="600" fill="#f4f0e6"/>
+
+  <!-- zones -->
+  <text class="h" x="30" y="34">OFF CHAIN</text>
+  <text class="h" x="600" y="34">SOLANA DEVNET</text>
+  <rect x="585" y="46" width="430" height="520" rx="14" fill="none" stroke="#1f6b46" stroke-width="1.2" stroke-dasharray="3 5"/>
+
+  <!-- off-chain boxes -->
+  <rect class="box" x="30" y="60" width="300" height="86" rx="10"/>
+  <text class="t" x="48" y="90">Web app</text>
+  <text class="s" x="48" y="112">putup-app.vercel.app · one HTML page</text>
+  <text class="s" x="48" y="130">wallet: Phantom, Solflare or test wallet</text>
+
+  <rect class="box" x="30" y="196" width="300" height="90" rx="10"/>
+  <text class="t" x="48" y="226">Link reader</text>
+  <text class="s" x="48" y="248">Vercel function · a model (Claude or Gemini)</text>
+  <text class="s" x="48" y="266">turns the page into one checkable claim</text>
+
+  <rect class="box" x="30" y="352" width="300" height="104" rx="10"/>
+  <text class="t" x="48" y="382">Two judges</text>
+  <text class="s" x="48" y="404">Claude Haiku (Anthropic) · Gemini (Google)</text>
+  <text class="s" x="48" y="422">read the source on the settle date,</text>
+  <text class="s" x="48" y="440">each signs its verdict with its own ed25519 key</text>
+
+
+  <!-- on-chain boxes -->
+  <rect class="chain" x="610" y="70" width="380" height="104" rx="10"/>
+  <text class="t" x="628" y="100">Put Up program · locked</text>
+  <text class="s" x="628" y="122">creates markets; each market's authority is a program PDA</text>
+  <text class="s" x="628" y="140">accepts a ruling only after checking both judges'</text>
+  <text class="s" x="628" y="158">signatures on chain · bonded objections · re-rulings</text>
+
+  <rect class="chain" x="610" y="250" width="380" height="86" rx="10"/>
+  <text class="t" x="628" y="280">pm-AMM (not ours)</text>
+  <text class="s" x="628" y="302">prices, pools, TRUE/FALSE tokens, redemption</text>
+  <text class="s" x="628" y="320">2% fee: half to the market's creator</text>
+
+  <rect class="chain" x="610" y="410" width="380" height="104" rx="10"/>
+  <text class="t" x="628" y="440">Rewards program · locked</text>
+  <text class="s" x="628" y="462">1% of each app bet to pool funders (USDC, claim any time)</text>
+  <text class="s" x="628" y="480">0.5% to Put Up's treasury (admin: team wallet)</text>
+  <text class="s" x="628" y="498">reads each funder's pm-AMM pool share</text>
+
+  <!-- arrows -->
+  <path class="ln" d="M180,146 L180,192"/><text class="l" x="190" y="174">paste a link</text>
+  <path class="ln" d="M330,88 L606,100"/><text class="l" x="400" y="82">open a market</text>
+  <path class="ln" d="M330,118 Q480,150 606,285"/><text class="l" x="430" y="150">bet · fund a pool · redeem</text>
+  <path class="ln" d="M330,134 Q420,420 606,455"/><text class="l" x="402" y="470">pay funder fee · claim fees</text>
+  <path class="lk" d="M330,404 Q500,330 606,160"/><text class="l" x="470" y="330" fill="#1f6b46" font-weight="700">signed verdicts</text>
+  <path class="ln" d="M800,174 L800,246"/><text class="l" x="810" y="214">CPI: create, resolve</text>
+  <path class="ln" d="M800,406 L800,340"/><text class="l" x="810" y="378">reads pool shares</text>
+
+  <text class="s" x="30" y="590">Both Put Up programs have no upgrade authority. pm-AMM is a separate program. Test USDC only.</text>
+</svg>

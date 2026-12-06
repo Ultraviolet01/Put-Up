@@ -4,6 +4,10 @@
 
 Live demo: **https://putup-app.vercel.app** · Solana devnet, test money only · Built for the [Solana Perps and Prediction Markets hackathon](https://hackathons.solana.com/hackathons/perps-and-prediction-markets)
 
+![Put Up: paste a link, the claim is pulled out, then a $1 bet on devnet](docs/demo.gif)
+
+*Paste a link, the AI pulls out a checkable claim, then a real $1 bet on Solana devnet (live recording, 6 Dec 2026).*
+
 > **Status (6 Dec 2026):** works end to end on devnet. Not audited. No outside users yet (2 wallets, 18 swaps, 67 test USDC). No demo video yet.
 
 ## What it does
@@ -21,21 +25,11 @@ Live demo: **https://putup-app.vercel.app** · Solana devnet, test money only ·
 3. Open **Resolved** on the Markets page, then the Fed-rate market.
    See: the result, both judges' verdicts and the source fingerprint.
 
-## How a market settles
-
-```
- pasted link ──► link reader ──► claim + source + date ──► create market (Put Up program ──CPI──► pm-AMM)
-                                                                   │
-        bets (USDC) ──► pm-AMM pool ◄── pool funders (earn 1% of every bet)
-                                                                   │
- settle date ──► judge A (Anthropic) ─┐
-                                      ├─► signed verdicts ──► Put Up program checks both ed25519
- settle date ──► judge B (Google) ────┘        signatures on chain ──► dispute window (bond) ──► settled
-```
-
-If the two judges disagree, nothing settles. Objecting with a bond forces a re-ruling that needs every judge to sign again.
-
 ## Architecture
+
+![Architecture: the web app, link reader and two judges off chain; the Put Up program, pm-AMM and the rewards program on Solana devnet](docs/architecture.svg)
+
+On the settle date both judges must sign the same answer, or nothing settles. Objecting with a bond forces a re-ruling that needs every judge to sign again.
 
 | Part | What it is | Where |
 |---|---|---|

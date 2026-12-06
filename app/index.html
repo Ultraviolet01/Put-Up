@@ -680,8 +680,8 @@ function liveDraft(q) {
     const d = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     LD = { q, status: isLink ? "reading" : "ready", text: isLink ? "" : (q || ""), source: isLink ? q : "", by: d, liq: LIVE.minPoolUsd, err: "", note: "" };
     if (isLink) LIVE.readLink(q).then((c) => { if (LD.q !== q) return; const post = /^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status\//i.test(q);
-      Object.assign(LD, { status: "ready", text: c.text, by: c.settleOn || LD.by, source: post ? "" : c.sourceUrl || q, post, note: c.note || "" }); liveDraft(q); })
-      .catch((e) => { if (LD.q !== q) return; Object.assign(LD, { status: "error", err: e.message, code: e.code }); liveDraft(q); });
+      Object.assign(LD, { status: "ready", text: c.text, by: c.settleOn || LD.by, source: post ? "" : c.sourceUrl || q, post, note: c.note || "" }); if (location.hash === "#check") liveDraft(q); })
+      .catch((e) => { if (LD.q !== q) return; Object.assign(LD, { status: "error", err: e.message, code: e.code }); if (location.hash === "#check") liveDraft(q); });
   }
   if (LD.status === "reading") { view.innerHTML = `${back}<h1>Reading the page</h1><p class="lede" role="status">An AI model is looking for one claim on that page that can be checked by a date. This takes a few seconds.</p><div class="skel"></div>`; return; }
   const minDate = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
