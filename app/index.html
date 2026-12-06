@@ -307,7 +307,7 @@
     <div id="wallet-slot"></div>
   </header>
   <main id="view" tabindex="-1"></main>
-  <footer><a href="#how">How it works</a><a href="#bets">My bets</a><a href="#funding">Funding</a><a href="#docs">Docs</a><a href="#home">Home</a></footer>
+  <footer id="foot"></footer>
   <details class="proto"><summary>Prototype controls (not part of the product)</summary>
     <label>Next transaction: <select id="p-next"><option value="ok">succeeds</option><option value="moved">price moves first</option><option value="rejected">rejected in wallet</option><option value="fail">fails on network</option></select></label>
     <label><input type="checkbox" id="p-wrong"> Wallet is on the wrong network</label>
@@ -485,6 +485,7 @@ function renderHeader() {
   const tabs = S.wallet ? [["home", "Markets"], ["bets", "My bets"], ["funding", "Funding"], ...(S.admin ? [["admin", "Admin"]] : [])] : [["how", "How it works"], ["docs", "Docs"]];
   const nav = document.querySelector("header nav.strip"), key = tabs.map((t) => t[0]).join();
   if (nav.dataset.key !== key) { nav.dataset.key = key; nav.innerHTML = tabs.map(([h, t]) => `<a href="#${h}" data-nav="${h}">${t}</a>`).join(""); }
+  $("#foot").innerHTML = (S.wallet ? [["home", "Markets"], ["bets", "My bets"], ["funding", "Funding"], ["how", "How it works"], ["docs", "Docs"]] : [["home", "Home"], ["how", "How it works"], ["docs", "Docs"]]).map(([h, t]) => `<a href="#${h}">${t}</a>`).join("");
   markNav();
 }
 function markNav() { const n = location.hash.slice(1) || "home", here = n === "welcome" || /^market-/.test(n) ? "home" : n;
