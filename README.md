@@ -14,6 +14,8 @@ Live demo: **https://putup-app.vercel.app** · Solana devnet, test money only ·
 
 **Permissionless markets: anyone can open one from a link, and the program settles it without an admin.** Permissionless to open and bet; settled by judge keys we run, checked by a locked program.
 
+**Put Up's edge:** a locked program enforces settlement. It accepts a ruling only with signatures from judges of at least two companies, and no wallet can resolve a market.
+
 1. **Make a market:** paste a news page, a data page or a post on X. A model pulls out one claim a date or number can settle.
 2. **Bet:** TRUE or FALSE, from $1. The price is the crowd's odds. A winning share pays $1.
 3. **Settle:** on the settle date two judges from different companies (Claude Haiku, Gemini) read the source and sign a verdict. The on-chain program accepts a ruling only if it checks both signatures. Anyone can object by posting a bond.
