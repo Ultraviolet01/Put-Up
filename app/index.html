@@ -470,7 +470,7 @@ function openWallet() {
     $("#sh-close").onclick = closeSheet;
     $("#sh-copy").onclick = async () => { try { await navigator.clipboard.writeText(S.wallet.full); $("#w-msg").textContent = "Address copied."; } catch { $("#w-msg").textContent = "Couldn't copy. Select the address above."; } };
     $("#sh-usdc").onclick = async () => { $("#w-msg").textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); renderHeader(); $("#w-msg").textContent = "Done. 1,000 test USDC sent."; } catch (e) { $("#w-msg").textContent = friendly(e); } };
-    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; closeSheet(); renderHeader(); if (/^#(bets|funding)$/.test(location.hash)) location.hash = "#home"; else onWallet(); toast("Wallet disconnected."); };
+    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; S.admin = false; closeSheet(); renderHeader(); if (/^#(bets|funding)$/.test(location.hash)) location.hash = "#home"; else onWallet(); toast("Wallet disconnected."); };
     return;
   }
   openSheet(`${head("Your wallet")}<table class="sum"><tr><td>Wallet</td><td>${esc(S.wallet.name)}</td></tr><tr><td>Address</td><td>${S.wallet.addr}</td></tr><tr><td>Balance</td><td>${usd(S.wallet.usdc)} test USDC</td></tr><tr><td>Network</td><td>${S.wrong ? "mainnet (wrong)" : "devnet"}</td></tr></table>
@@ -482,7 +482,7 @@ function renderHeader() {
   $("#wallet-slot").innerHTML = S.wallet ? `<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}: open wallet, get test USDC or disconnect">${S.wallet.addr}<span class="bal"> · ${usd(S.wallet.usdc)}</span> <span aria-hidden="true">▾</span></button>` : `<button class="small" id="wbtn">Connect</button>`;
   $("#wbtn").onclick = () => (S.wallet ? openWallet() : openConnect());
   // Signed out: the menu explains (How it works, Docs). Connected: the menu is for using it (Markets, My bets, Funding).
-  const tabs = S.wallet ? [["home", "Markets"], ["bets", "My bets"], ["funding", "Funding"]] : [["how", "How it works"], ["docs", "Docs"]];
+  const tabs = S.wallet ? [["home", "Markets"], ["bets", "My bets"], ["funding", "Funding"], ...(S.admin ? [["admin", "Admin"]] : [])] : [["how", "How it works"], ["docs", "Docs"]];
   const nav = document.querySelector("header nav.strip"), key = tabs.map((t) => t[0]).join();
   if (nav.dataset.key !== key) { nav.dataset.key = key; nav.innerHTML = tabs.map(([h, t]) => `<a href="#${h}" data-nav="${h}">${t}</a>`).join(""); }
   markNav();
@@ -934,6 +934,26 @@ function wireFund(m) {
     runTx({ exec: () => LIVE.fundMarket(m, amt), title: `Fund this market with ${usd(amt)}`, rows: [["Market", m.claim.slice(0, 32) + "…"], ["You put in", usd(amt)], ["You earn", "1% of every bet here, in USDC"]],
       apply: refreshLive, doneText: `You funded this market with ${usd(amt)}. From the next bet on, your share of the 1% funder fee shows on the Funding tab.`, links: [{ label: "Open Funding", href: "#funding" }] }); };
 }
+/** Admin (only for the rewards program's admin, or a proposed new admin): Put Up's 0.5% treasury, Collect, and handover. */
+function checkAdmin() { if (!(LIVE && S.wallet && LIVE.treasuryInfo)) { if (S.admin) { S.admin = false; renderHeader(); } return; }
+  LIVE.treasuryInfo().then((t) => { const a = t.isAdmin || t.isPending; if (a !== !!S.admin) { S.admin = a; renderHeader(); } }).catch(() => {}); }
+function adminPage() {
+  onWallet = route; view.className = "narrow";
+  view.innerHTML = `<h1>Admin</h1><p class="lede">Put Up's 0.5% platform fee builds up in the treasury of the funder rewards program. Only its admin can move it.</p><div id="ad"><div aria-busy="true" aria-label="Loading"><div class="skel"></div></div></div>`;
+  if (!LIVE) { $("#ad").innerHTML = `<p class="note">The treasury lives on devnet. This preview has no chain connected.</p>`; return; }
+  LIVE.treasuryInfo().then((t) => {
+    const addr = (a) => `<a href="https://explorer.solana.com/address/${a}?cluster=devnet" target="_blank" rel="noopener" style="font-family:var(--mono)">${a.slice(0, 4)}…${a.slice(-4)}</a>`;
+    const due = t.pending ? new Date(t.pending.at * 1000) : null, ready = due && Date.now() >= due.getTime();
+    $("#ad").innerHTML = `<div class="stats"><div><b>${usd(t.balance)}</b>in Put Up's treasury (test USDC)</div></div>
+      <table class="sum"><tr><td>Treasury</td><td>${addr(t.treasury)}</td></tr><tr><td>Admin</td><td>${addr(t.admin)}${t.isAdmin ? " (you)" : ""}</td></tr>${t.pending ? `<tr><td>Handover</td><td>to ${addr(t.pending.to)}, ${ready ? "ready to accept" : "can be accepted from " + due.toUTCString().replace(" GMT", " UTC")}</td></tr>` : ""}</table>
+      ${t.isAdmin ? `<button class="block" id="collect" ${t.balance > 0 ? "" : "disabled"}>${t.balance > 0 ? `Collect ${usd(t.balance)} to my wallet` : "Nothing to collect yet"}</button>` : ""}
+      ${t.isPending ? `<button class="block" id="accept" ${ready ? "" : "disabled"}>${ready ? "Accept: become the admin" : "Accept (after the 24-hour wait)"}</button>` : ""}
+      ${!t.isAdmin && !t.isPending ? `<p class="note">This wallet is not the admin. Anyone can see the balance; only the admin can collect it.</p>` : ""}
+      <p class="note">The admin can only move this treasury. Funders' fees sit in separate vaults that no admin instruction touches. A new admin is proposed by the current one and can accept only after a public 24-hour wait.</p>`;
+    const c = $("#collect"); if (c) c.onclick = () => { let got = 0; runTx({ celebrate: true, exec: async () => { const r = await LIVE.collectTreasury(); got = r.amount; return r; }, title: `Collect ${usd(t.balance)}`, rows: [["From", "Put Up's treasury"], ["To", "your wallet"]], apply: refreshLive, get doneText() { return `Collected ${usd(got)}. It is in your wallet.`; } }); };
+    const a = $("#accept"); if (a) a.onclick = () => runTx({ exec: () => LIVE.acceptAdmin(), title: "Become the admin", rows: [["Program", "Funder rewards"]], apply: () => { checkAdmin(); return refreshLive(); }, doneText: "You are now the admin of the funder rewards program." });
+  }).catch((e) => { $("#ad").innerHTML = `<p class="note">Could not load the treasury: ${esc(e.message)}</p>`; });
+}
 /** Funding: every pool this wallet funded, the USDC fees it has earned (live), and Claim / Claim all. */
 let fundTimer = null;
 function funding() {
@@ -971,7 +991,7 @@ function bets() {
   const card = ({ b, m }) => {
     const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
     return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
-      <div class="meta">${res}<span>${b.stake != null ? `${usd(b.stake)} on ${word(b.side)}` : `on ${word(b.side)}`}</span><span>pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}</span><a href="#share-${m.id}">Share</a></div>
+      <div class="meta">${res}<span>${b.stake != null ? `${usd(b.stake)} on ${word(b.side)}` : `on ${word(b.side)}`}</span><span>${m.status !== "settled" ? `pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}` : word(b.side) === m.result ? (b.redeemed ? `paid ${usd(b.payout)}` : `pays ${usd(b.payout)} now`) : "paid nothing"}</span><a href="#share-${m.id}">Share</a></div>
       ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Redeem ${usd(b.payout)}</button>` : ""}</div>`;
   };
   const group = (t, list) => (list.length ? `<div class="label">${t}</div><div class="rows bt"><div class="head" aria-hidden="true"><span>Claim</span><span>Status</span><span>Your bet</span><span>Pays</span><span></span></div>${list.map(card).join("")}</div>` : "");
@@ -1157,6 +1177,7 @@ async function refreshLive() {
   Object.keys(MARKETS).forEach((k) => delete MARKETS[k]); ms.forEach((m) => (MARKETS[m.id] = m));
   if (S.wallet) { const b = await LIVE.balances(); S.wallet.usdc = b.usdc; S.wallet.sol = b.sol; S.bets = await LIVE.positions(); } else S.bets = [];
   ready = true;
+  checkAdmin();
 }
 const friendly = (e) => { const t = String((e && e.message) || e);
   if (/6007|Slippage/i.test(t)) return "The price moved before it went through. Try again.";
@@ -1177,6 +1198,7 @@ function route() {
   else if (name === "docs") { docs(); title = "Docs"; }
   else if (name === "bets") { bets(); title = "My bets"; }
   else if (name === "funding") { funding(); title = "Funding"; }
+  else if (name === "admin") { adminPage(); title = "Admin"; }
   else if (mm) { const m = MARKETS[mm[1]]; if (m) { market(m); title = m.claim.slice(0, 60); } else { notFound("We can't find that market."); title = "Not found"; } }
   else if (cc) { challenge(MARKETS[cc[1]]); title = "Ask for a ruling"; }
   else if (sh) { share(MARKETS[sh[1]]); title = "Share this claim"; }

@@ -136,6 +136,27 @@ async function funderOverview() {
   }
   return out;
 }
+/** Put Up's treasury (the 0.5% platform fee): balance, admin, and any pending admin handover. Read-only, no wallet needed. */
+const RHANDOVER = rpda(Buffer.from('handover')), TREASURY = getAssociatedTokenAddressSync(mint, RCONFIG, true);
+async function treasuryInfo() {
+  const [c, h, b] = await Promise.all([readRewards.account.config.fetch(RCONFIG), readRewards.account.handover.fetch(RHANDOVER).catch(() => null), conn.getTokenAccountBalance(TREASURY).catch(() => null)]);
+  const pending = h && !h.pending.equals(PublicKey.default) ? { to: h.pending.toBase58(), at: Number(h.at) + 24 * 3600 } : null;
+  return { admin: c.admin.toBase58(), treasury: TREASURY.toBase58(), balance: b ? Number(b.value.amount) / MICRO : 0, pending, isAdmin: !!wallet && c.admin.equals(wallet.publicKey), isPending: !!wallet && !!pending && pending.to === wallet.publicKey.toBase58() };
+}
+/** Admin only: send the whole treasury to the admin's own USDC account. */
+async function collectTreasury() {
+  if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
+  const amount = BigInt((await conn.getTokenAccountBalance(TREASURY)).value.amount); if (amount === 0n) throw new Error('The treasury is empty.');
+  const dest = getAssociatedTokenAddressSync(mint, wallet.publicKey);
+  const sig = await client.sendIxs([createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, dest, wallet.publicKey, mint),
+    await rewardsProgram().methods.withdrawTreasury(new BN(amount.toString())).accountsStrict({ admin: wallet.publicKey, config: RCONFIG, treasury: TREASURY, destination: dest, tokenProgram: TOKEN_PROGRAM_ID }).instruction()]);
+  return { signature: sig, amount: Number(amount) / MICRO };
+}
+/** The proposed admin takes over (after the 24-hour wait). */
+async function acceptAdmin() {
+  if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
+  return { signature: await client.sendIxs([await rewardsProgram().methods.acceptAdmin().accountsStrict({ newAdmin: wallet.publicKey, config: RCONFIG, handover: RHANDOVER }).instruction()]) };
+}
 /** Claim funder fees in one or more markets (up to 4 per transaction). */
 async function claimFunderFees(ms) {
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
@@ -318,4 +339,4 @@ async function faucet() {
 
 const explorer = (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const isRejected = (e) => e && (e.code === 4001 || /reject|denied|cancel/i.test(String(e.message || e)));
-window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, poolInfo, rulingEvidence, fundMarket, funderOverview, syncFunder, claimFunderFees, rewardsInfo: () => ({ program: REWARDS.toBase58(), config: RCONFIG.toBase58(), funderPct: FUNDER_BPS / 100, platformPct: PLATFORM_BPS / 100 }), address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };
+window.PutUpChain = { wallets, connect, reconnect, disconnect, balances, loadMarkets, quote, buy, redeem, positions, faucet, explorer, isRejected, dispute, finalize, programInfo, readLink, openMarket, normalizeClaim, myPool, withdrawPool, claimFees, feesWaiting, myMarkets, poolInfo, rulingEvidence, fundMarket, funderOverview, syncFunder, treasuryInfo, collectTreasury, acceptAdmin, claimFunderFees, rewardsInfo: () => ({ program: REWARDS.toBase58(), config: RCONFIG.toBase58(), funderPct: FUNDER_BPS / 100, platformPct: PLATFORM_BPS / 100 }), address: () => wallet && wallet.publicKey.toBase58(), isBurner: () => !!(wallet && wallet.burner) };

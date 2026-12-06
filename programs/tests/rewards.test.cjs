@@ -156,3 +156,24 @@ test('stress: random deposits, withdrawals, syncs, bets and claims keep the book
   console.log(`# ${N} steps ${JSON.stringify(counts)}; fees in ${Number(feesIn) / USDC} USDC, claimed ${Number(claimedOut) / USDC} USDC, left in vault ${Number(w.vaultBal())} micro-USDC (unassigned ${un}); refusals ${JSON.stringify(errs)}`);
   assert.equal(w.vaultBal(), feesIn - claimedOut); assert.ok(w.vaultBal() - un < 1000n, 'after everyone syncs and claims, under 0.001 USDC of rounding dust is left');
 });
+
+test('admin handover: 24-hour wait, only the proposed key can accept, cancel works, then only the new admin can collect', async () => {
+  const w = await world(); const { s } = w; const [lp, newAdmin, stranger, bettor] = w.people; const HANDOVER = rpda('handover');
+  const propose = async (who, to) => h.send(s.svm, who, [await rp.methods.proposeAdmin(to).accountsStrict({ admin: who.publicKey, config: RCONFIG, handover: HANDOVER, systemProgram: h.SystemProgram.programId }).instruction()]);
+  const accept = async (who) => h.send(s.svm, who, [await rp.methods.acceptAdmin().accountsStrict({ newAdmin: who.publicKey, config: RCONFIG, handover: HANDOVER }).instruction()]);
+  const cancel = async (who) => h.send(s.svm, who, [await rp.methods.cancelAdmin().accountsStrict({ admin: who.publicKey, config: RCONFIG, handover: HANDOVER }).instruction()]);
+  const withdraw = async (who, amt) => h.send(s.svm, who, [h.ataIx(who.publicKey, s.mint, who.publicKey), await rp.methods.withdrawTreasury(new BN(amt)).accountsStrict({ admin: who.publicKey, config: RCONFIG, treasury: h.ata(s.mint, RCONFIG), destination: h.ata(s.mint, who.publicKey), tokenProgram: h.TOKEN_PROGRAM_ID }).instruction()]);
+  const admin = () => rp.coder.accounts.decode('config', h.data(s.svm, RCONFIG)).admin.toBase58();
+  ok(await w.deposit(lp, 1000 * USDC)); ok(await w.sync(lp, lp.publicKey)); ok(await w.bet(bettor, 100 * USDC));
+  errIs(await propose(stranger, stranger.publicKey), 'ConstraintHasOne');
+  ok(await propose(s.admin, stranger.publicKey)); ok(await cancel(s.admin)); errIs(await accept(stranger), 'NotPending'); // cancelled
+  ok(await propose(s.admin, newAdmin.publicKey));
+  errIs(await accept(newAdmin), 'Timelocked'); errIs(await accept(stranger), 'NotPending');
+  h.setTime(s.svm, h.now(s.svm) + 24 * 3600 - 5); errIs(await accept(newAdmin), 'Timelocked');
+  h.setTime(s.svm, h.now(s.svm) + 10); ok(await accept(newAdmin)); assert.equal(admin(), newAdmin.publicKey.toBase58(), 'the new admin took over');
+  const t = w.treasury(); assert.ok(t > 0n);
+  errIs(await withdraw(s.admin, 1), 'ConstraintHasOne'); // the old admin is out
+  const u = w.usdc(newAdmin); ok(await withdraw(newAdmin, t.toString())); assert.equal(w.usdc(newAdmin) - u, t, 'the new admin collected the whole treasury');
+  assert.equal(w.vaultBal(), 1_000_000n, 'the funders\' vault was not touched');
+  errIs(await accept(newAdmin), 'NotPending'); // handover is used up
+});

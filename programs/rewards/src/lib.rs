@@ -12,6 +12,8 @@
 //! - The program can never pay out more than the fees paid into a market's vault.
 //! - Fees not credited that way are not lost: they are shared out again with the next bet's fee.
 //! - The admin can only move the treasury's platform fees. The admin cannot touch reward vaults.
+//! - Admin handover: the admin proposes a new admin; the new admin accepts after a public 24-hour wait (so it is seen
+//!   coming, and the new key proves it can sign). The admin can cancel a pending handover.
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
 use anchor_lang::solana_program::program::{invoke, invoke_signed};
@@ -28,6 +30,8 @@ const SHARE_SHIFT: u32 = 32;
 const SCALE: u128 = 1_000_000_000_000_000_000; // 1e18
 /// Largest stake one `pay_fee` accepts: 1,000,000 USDC (6 decimals).
 const MAX_STAKE: u64 = 1_000_000_000_000;
+/// Wait between proposing and accepting a new admin.
+pub const HANDOVER_SECS: i64 = 24 * 3600;
 /// Seeds of the per-market pool and per-funder accounts ("v2": the position fingerprint was added on 5 Dec 2026).
 pub const POOL_SEED: &[u8] = b"pool2"; pub const FUNDER_SEED: &[u8] = b"funder2";
 
@@ -91,6 +95,25 @@ pub mod putup_rewards {
         let bump = ctx.accounts.pool.bump;
         transfer(&ctx.accounts.vault, &ctx.accounts.owner_token, &ctx.accounts.pool.to_account_info(), &ctx.accounts.token_program, amount, Some(&[POOL_SEED, mk.as_ref(), &[bump]]))?;
         emit!(Claimed { market: mk, owner, amount });
+        Ok(())
+    }
+
+    /// Admin only: propose a new admin. It can accept after HANDOVER_SECS.
+    pub fn propose_admin(ctx: Context<ProposeAdmin>, new_admin: Pubkey) -> Result<()> {
+        require_keys_neq!(new_admin, Pubkey::default(), RewardsError::BadSettings);
+        let h = &mut ctx.accounts.handover; h.pending = new_admin; h.at = Clock::get()?.unix_timestamp; h.bump = ctx.bumps.handover;
+        emit!(AdminProposed { new_admin, effective_at: h.at + HANDOVER_SECS });
+        Ok(())
+    }
+    /// Admin only: cancel a pending handover.
+    pub fn cancel_admin(ctx: Context<CancelAdmin>) -> Result<()> { let h = &mut ctx.accounts.handover; h.pending = Pubkey::default(); h.at = 0; Ok(()) }
+    /// The proposed admin takes over, once the wait has passed.
+    pub fn accept_admin(ctx: Context<AcceptAdmin>) -> Result<()> {
+        let h = &mut ctx.accounts.handover;
+        require_keys_eq!(h.pending, ctx.accounts.new_admin.key(), RewardsError::NotPending);
+        require!(Clock::get()?.unix_timestamp >= h.at + HANDOVER_SECS, RewardsError::Timelocked);
+        let old = ctx.accounts.config.admin; ctx.accounts.config.admin = h.pending; h.pending = Pubkey::default(); h.at = 0;
+        emit!(AdminChanged { old, new: ctx.accounts.config.admin });
         Ok(())
     }
 
@@ -221,6 +244,29 @@ pub struct Claim<'info> {
     #[account(address = TOKEN_PROGRAM)] pub token_program: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
 }
+/// A pending admin handover (its own account, so Config keeps its layout).
+#[account] #[derive(InitSpace)]
+pub struct Handover { pub pending: Pubkey, pub at: i64, pub bump: u8 }
+
+#[derive(Accounts)]
+pub struct ProposeAdmin<'info> {
+    #[account(mut)] pub admin: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump, has_one = admin)] pub config: Account<'info, Config>,
+    #[account(init_if_needed, payer = admin, space = 8 + Handover::INIT_SPACE, seeds = [b"handover"], bump)] pub handover: Account<'info, Handover>,
+    pub system_program: Program<'info, System>,
+}
+#[derive(Accounts)]
+pub struct CancelAdmin<'info> {
+    pub admin: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump, has_one = admin)] pub config: Account<'info, Config>,
+    #[account(mut, seeds = [b"handover"], bump = handover.bump)] pub handover: Account<'info, Handover>,
+}
+#[derive(Accounts)]
+pub struct AcceptAdmin<'info> {
+    pub new_admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump)] pub config: Account<'info, Config>,
+    #[account(mut, seeds = [b"handover"], bump = handover.bump)] pub handover: Account<'info, Handover>,
+}
 #[derive(Accounts)]
 pub struct WithdrawTreasury<'info> {
     pub admin: Signer<'info>,
@@ -234,6 +280,8 @@ pub struct WithdrawTreasury<'info> {
 }
 
 #[event] pub struct FeePaid { pub market: Pubkey, pub stake: u64, pub to_funders: u64, pub to_treasury: u64 }
+#[event] pub struct AdminProposed { pub new_admin: Pubkey, pub effective_at: i64 }
+#[event] pub struct AdminChanged { pub old: Pubkey, pub new: Pubkey }
 #[event] pub struct Claimed { pub market: Pubkey, pub owner: Pubkey, pub amount: u64 }
 
 #[error_code]
@@ -245,4 +293,6 @@ pub enum RewardsError {
     #[msg("Wrong token account")] WrongTokenAccount,
     #[msg("Nothing to claim yet")] NothingToClaim,
     #[msg("Number too large")] Overflow,
+    #[msg("That key is not the proposed admin")] NotPending,
+    #[msg("The 24-hour handover wait has not passed")] Timelocked,
 }
