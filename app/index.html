@@ -301,6 +301,17 @@
   .pasterow { display: flex; gap: 8px; flex-wrap: wrap; } .pasterow input { flex: 1 1 260px; } .pasterow button { flex: 0 0 auto; }
   @media (max-width: 759px) { .pasterow button { flex: 1 1 100%; } }
   @media (min-width: 760px) { h1.pagetitle { font-size: 34px; } }
+  /* Adopted from the signed-in layouts of other prediction markets */
+  .sortrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  button.chipbtn { min-height: 44px; padding: 0 14px; border-radius: 999px; background: transparent; color: var(--ink); border: 1.5px solid var(--edge); font: 600 13px var(--mono); }
+  button.chipbtn[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  details.resolved { margin-top: 18px; } details.resolved > summary, details.fees > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 14px var(--mono); color: var(--mute); }
+  details.fees { margin: 6px 0 0; } details.fees[open] > summary { color: var(--ink); }
+  .towin { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 12px 0 2px; } .towin:empty { display: none; }
+  .towin span { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); } .towin b { font: 700 32px/1 var(--serif); color: var(--yes-fg); } .towin small { flex: 1 1 100%; font: 13px var(--mono); color: var(--mute); }
+  .panel.position { border-style: dashed; }
+  @media (max-width: 759px) { .hide-m { display: none; } }
+  #wallet-slot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 </style>
 </head>
 <body>
@@ -490,8 +501,9 @@ function openWallet() {
   $("#sh-disc").onclick = () => { S.wallet = null; S.admin = false; closeSheet(); renderHeader(); if (inApp()) location.hash = "#welcome"; else onWallet(); toast("Wallet disconnected."); };
 }
 function renderHeader() {
-  $("#wallet-slot").innerHTML = !inApp() ? `<a class="btn small" id="enter-top" href="#home">Enter the market</a>` : S.wallet ? `<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}: open wallet, get test USDC or disconnect">${S.wallet.addr}<span class="bal"> · ${usd(S.wallet.usdc)}</span> <span aria-hidden="true">▾</span></button>` : `<button class="small" id="wbtn">Connect</button>`;
+  $("#wallet-slot").innerHTML = !inApp() ? `<a class="btn small" id="enter-top" href="#home">Enter the market</a>` : S.wallet ? `${LIVE ? `<button class="ghost small hide-m" id="hdr-usdc" title="Get 1,000 test USDC from the devnet faucet">+ Test USDC</button> ` : ""}<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}: open wallet, get test USDC or disconnect">${S.wallet.addr}<span class="bal"> · ${usd(S.wallet.usdc)}</span> <span aria-hidden="true">▾</span></button>` : `<button class="small" id="wbtn">Connect</button>`;
   const wb = $("#wbtn"); if (wb) wb.onclick = () => (S.wallet ? openWallet() : openConnect());
+  const hu = $("#hdr-usdc"); if (hu) hu.onclick = async () => { hu.disabled = true; hu.textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); toast("1,000 test USDC sent to your wallet."); } catch (e) { toast(friendly(e)); } renderHeader(); route(); };
   renderNav();
 }
 /** Two halves. Outside (landing, How it works, Docs): How it works and Docs. Inside the app (markets, bets, funding): Markets, My bets, Funding only. */
@@ -593,13 +605,17 @@ function welcome() {
 
   <p class="fine">Runs on Solana devnet with test USDC. Built for the Solana Perps and Prediction Markets hackathon. Code: <a href="https://github.com/Ultraviolet01/Put-Up" target="_blank" rel="noopener">github.com/Ultraviolet01/Put-Up</a></p>`;
 }
+S.sort = S.sort || "soon";
+const sortMarkets = (ms) => [...ms].sort((a, b) => (S.sort === "new" ? b.id - a.id : S.sort === "true" ? priceYes(b) - priceYes(a) : (a.endTs || 1e15) - (b.endTs || 1e15)));
 function home() {
   onWallet = route; view.className = "wide land";
   const all = Object.values(MARKETS), open = all.filter((m) => m.status === "open"), settledM = all.filter((m) => m.status === "settled");
   const list = S.list === "loading" ? `<div aria-busy="true" aria-label="Loading markets"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`
     : S.list === "error" ? `<div class="frozen" role="alert"><b>Couldn't load the markets.</b> Check your connection and try again.<br><button id="retry">Try again</button></div>`
     : S.list === "empty" || !all.length ? `<div class="slip"><p class="claim" style="margin:0 0 6px">Nothing is being bet on yet.</p><p class="note" style="margin:0">Paste the first claim above.</p></div>`
-    : `<div class="rows mk">${MK_HEAD}${[...open, ...all.filter((m) => m.status !== "open" && m.status !== "settled")].map(marketCard).join("")}</div>`;
+    : `<div class="sortrow" role="group" aria-label="Sort markets">${[["soon", "Ending soon"], ["new", "Newest"], ["true", "Most likely TRUE"]].map(([k, t]) => `<button type="button" class="chipbtn" data-sort="${k}" aria-pressed="${S.sort === k}">${t}</button>`).join("")}</div>
+      <div class="rows mk">${MK_HEAD}${sortMarkets([...open, ...all.filter((m) => m.status !== "open" && m.status !== "settled")]).map(marketCard).join("")}</div>
+      ${settledM.length ? `<details class="resolved"><summary>Resolved (${settledM.length})</summary><div class="rows mk">${MK_HEAD}${settledM.map(marketCard).join("")}</div></details>` : ""}`;
   const proof = settledM[0] ? (() => { const m = settledM[0]; return `<a class="slip link proofcard" href="#market-${m.id}"><span class="tag">Settled by the judges</span><p class="claim">${esc(m.claim)}</p>
       <ul class="facts"><li>${stateChip(m)}</li>${LIVE && m.resolver === "program" ? `<li>✓ ${judgeNames()} agreed</li><li>✓ Signatures checked on chain</li>` : `<li>✓ Judges from different companies agreed</li>`}<li class="go">See the ruling →</li></ul></a>`; })() : "";
   view.innerHTML = `
@@ -609,6 +625,7 @@ function home() {
   <section aria-labelledby="h-live"><div class="sechead"><h2 class="sec" id="h-live">Betting now</h2><span class="fine">${open.length} open · prices are the crowd's odds</span></div>${list}</section>
   ${proof ? `<section aria-labelledby="h-proof"><h2 id="h-proof" class="sec">Proof it settles</h2>${proof}</section>` : ""}`;
   $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); if (!v) { $("#src").focus(); return; } draftInput = v; location.hash = "#check"; };
+  view.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { S.sort = b.dataset.sort; home(); const nb = view.querySelector(`[data-sort="${S.sort}"]`); if (nb) nb.focus(); }));
   const r = $("#retry"); if (r) r.onclick = () => { if (LIVE) { S.list = "loading"; home(); refreshLive().then(() => { S.list = "ok"; route(); }).catch(() => { S.list = "error"; route(); }); return; } S.list = "ok"; $("#p-list").value = "ok"; home(); };
 }
 
@@ -696,6 +713,11 @@ function liveDraft(q) {
   };
 }
 
+/** "Your position": what this wallet holds in the market, in plain words. */
+function positionPanel(m) {
+  const b = myBet(m); if (!b) return "";
+  return `<div class="panel position"><div class="label">Your position</div><table class="sum"><tr><td>Your side</td><td>${word(b.side)}</td></tr>${b.stake != null ? `<tr><td>You put up</td><td>${usd(b.stake)}</td></tr>` : ""}<tr><td>Pays if ${word(b.side).toLowerCase()}</td><td>${usd(b.payout)}</td></tr>${b.stake != null ? `<tr><td>Profit if ${word(b.side).toLowerCase()}</td><td>${usd(b.payout - b.stake)}</td></tr>` : ""}</table></div>`;
+}
 function market(m) {
   if (m.status === "ruling" || m.status === "objected") return ruling(m);
   if (m.status === "resolving") return resolving(m);
@@ -707,6 +729,7 @@ function market(m) {
   const y = pct(priceYes(m));
   view.innerHTML = `<div class="cols"><div class="col-a">${back}
     <div class="slip"><h1 class="claim">${esc(m.claim)}</h1><div class="meta">${noLiquidity(m) ? stateChip(m) : ""}<span>settles ${esc(m.by)}</span><span>source: ${esc(m.source)}</span></div>${bar(m)}</div>${m.textMatches === false ? `<div class="frozen" role="alert"><b>Warning: this market's text does not match its claim id.</b> The judges will refuse to rule on it. Do not bet.</div>` : ""}
+    ${positionPanel(m)}
     ${LIVE ? "" : `<div class="panel desk"><div class="label">TRUE price, last 30 days</div>${historyChart(m)}<p class="note" style="margin:6px 0 0">Sample data in this prototype. The real chart reads trades from the chain.</p></div>`}
     <div class="label">About this market</div>
     <table class="sum"><tr><td>Settles</td><td>${esc(m.by)}</td></tr><tr><td>Source</td><td>${esc(m.source)}</td></tr>${m.vol != null ? `<tr><td>Traded so far</td><td>${usd(m.vol)} by ${m.traders || 0} people</td></tr>` : ""}${LIVE ? `<tr><td>On chain</td><td><a href="https://explorer.solana.com/address/${m.pda}?cluster=devnet" target="_blank" rel="noopener">${m.pda.slice(0, 4)}…${m.pda.slice(-4)}</a></td></tr>` : ""}<tr><td>Fee</td><td>${LIVE ? `3.5% of each bet: 1% to the people who fund the pool, 0.5% to Put Up, 2% to pm-AMM (half of it to the creator)` : "1% of each bet"}</td></tr><tr><td>Who rules</td><td>${whoRules(m)}</td></tr></table>
@@ -719,14 +742,15 @@ function market(m) {
     <div class="stake"><span aria-hidden="true">$</span><input id="amt" type="text" inputmode="decimal" value="${stake}" aria-describedby="amt-note"></div>
     <p id="amt-note" class="hint" role="status"></p>
     <div class="quick">${[1, 5, 10, 25].map((v) => `<button class="ghost" data-v="${v}">$${v}</button>`).join("")}</div>
-    <table class="sum" id="sum"></table>
+    <div id="towin" class="towin" aria-live="polite"></div>
+    <details class="fees"><summary>Fee breakdown</summary><table class="sum" id="sum"></table></details>
     <button class="block" id="bet"></button>
     <p class="note">${S.wallet ? "" : "Wallet connects when you press the button. "}<button class="linkbtn" id="burner">${S.wallet ? "How is the payout worked out?" : "Try with a test wallet"}</button></p></div>${feesBlock(m)}<div id="pool"></div>${fundBox(m)}</div></div>`;
   let quote = null;
   const update = () => {
     $("#net").innerHTML = netBanner(); wireNet(update);
     view.querySelectorAll(".side").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === side)));
-    const bet = $("#bet"), w = word(side);
+    const bet = $("#bet"), w = word(side); $("#towin").innerHTML = "";
     if (noLiquidity(m)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "No liquidity: betting is off"; $("#amt-note").textContent = "Nobody has put money in this market's pool, so there is no price and a bet would buy nothing. Fund it below to open betting."; return; }
     if (!(stake > 0)) { $("#sum").innerHTML = ""; bet.disabled = true; bet.textContent = "Enter an amount"; $("#amt-note").textContent = $("#amt-note").dataset.err || "Bets are $1 to $1,000."; return; }
     let fee, shares, extra = 0, lqx = null;
@@ -736,6 +760,7 @@ function market(m) {
     quote = { shares, avg, fee };
     $("#sum").innerHTML = `<tr><td>You put up</td><td>${usd(stake)}</td></tr><tr><td>Fee${lqx ? " (pm-AMM)" : ""}</td><td>${usd(fee)}</td></tr>${lqx ? `<tr><td>To pool funders (1%)</td><td>${usd(lqx.funderFee)}</td></tr><tr><td>To Put Up (0.5%)</td><td>${usd(lqx.platformFee)}</td></tr><tr><td>Total from your wallet</td><td>${usd(stake + extra)}</td></tr>` : ""}<tr><td>Average price</td><td>${Math.round(avg * 100)}¢</td></tr>
       <tr><td>Pays out if ${w.toLowerCase()}</td><td>${usd(shares)}</td></tr><tr><td>Profit if ${w.toLowerCase()}</td><td>${usd(shares - stake)}</td></tr>`;
+    $("#towin").innerHTML = `<span>To win</span><b>${usd(shares)}</b><small>if ${w.toLowerCase()} · profit ${usd(shares - stake)} · you pay ${usd(stake + extra)} in total</small>`;
     const short = S.wallet && stake + extra > S.wallet.usdc;
     $("#amt-note").textContent = short ? `You have ${usd(S.wallet.usdc)} in this wallet. Lower the stake.` : $("#amt-note").dataset.err || "";
     bet.disabled = !!short || !!(S.wallet && S.wrong);
@@ -1021,29 +1046,29 @@ function funding() {
 }
 function bets() {
   onWallet = route; view.className = "wide";
-  if (!S.wallet) { view.className = "narrow"; view.innerHTML = `<h1>My bets</h1><p class="lede">Your open bets, the ones waiting on judges, and anything ready to redeem.</p>${connectPrompt("Connect a wallet to see your bets.")}`; return wireConnectInline(); }
+  if (!S.wallet) { view.className = "narrow"; view.innerHTML = `<h1>My bets</h1><p class="lede">Your open bets, the ones waiting on judges, and anything ready to claim.</p>${connectPrompt("Connect a wallet to see your bets.")}`; return wireConnectInline(); }
   const mine = S.bets.map((b) => ({ b, m: MARKETS[b.m] }));
   const ready = mine.filter(({ b, m }) => m.status === "settled" && !b.redeemed && word(b.side) === m.result);
   const wait = mine.filter(({ m }) => ["resolving", "disputed", "ruling", "objected"].includes(m.status)), open = mine.filter(({ m }) => m.status === "open");
   const rest = mine.filter((x) => ![...ready, ...wait, ...open].includes(x));
   const card = ({ b, m }) => {
-    const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">redeemed</span>` : `<span class="chip win">won ${usd(b.payout)}</span>`) : `<span class="chip loss">lost</span>`) : stateChip(m);
+    const res = m.status === "settled" ? (word(b.side) === m.result ? (b.redeemed ? `<span class="chip">Claimed</span>` : `<span class="chip win">Claimable ${usd(b.payout)}</span>`) : `<span class="chip loss">Lost</span>`) : m.status === "open" ? `<span class="chip">Active</span>` : stateChip(m);
     return `<div class="slip"><a href="#market-${m.id}" class="claim" style="display:block;text-decoration:none">${esc(m.claim)}</a>
       <div class="meta">${res}<span>${b.stake != null ? `${usd(b.stake)} on ${word(b.side)}` : `on ${word(b.side)}`}</span><span>${m.status !== "settled" ? `pays ${usd(b.payout)} if ${word(b.side).toLowerCase()}` : word(b.side) === m.result ? (b.redeemed ? `paid ${usd(b.payout)}` : `pays ${usd(b.payout)} now`) : "paid nothing"}</span><a href="#share-${m.id}">Share</a></div>
-      ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Redeem ${usd(b.payout)}</button>` : ""}</div>`;
+      ${ready.some((x) => x.b === b) ? `<button class="block" data-redeem="${S.bets.indexOf(b)}">Claim ${usd(b.payout)}</button>` : ""}</div>`;
   };
   const group = (t, list) => (list.length ? `<div class="label">${t}</div><div class="rows bt"><div class="head" aria-hidden="true"><span>Claim</span><span>Status</span><span>Your bet</span><span>Pays</span><span></span></div>${list.map(card).join("")}</div>` : "");
   const live = mine.filter(({ m }) => m.status !== "settled"), owed = ready.reduce((a, { b }) => a + b.payout, 0);
   const paysIfRight = live.reduce((a, { b }) => a + (b.payout || 0), 0), unknownStake = mine.some(({ b }) => b.stake == null);
   view.innerHTML = `<h1>My bets</h1><p class="lede">Wallet ${S.wallet.addr} · ${usd(S.wallet.usdc)} test USDC</p>
-    <div class="stats"><div><b>${usd(paysIfRight)}</b>pays if you are right</div><div><b>${usd(owed)}</b>ready to redeem</div><div><b>${usd(S.wallet.usdc)}</b>test USDC in wallet</div></div>
+    <div class="stats"><div><b>${usd(paysIfRight)}</b>pays if you are right</div><div><b>${usd(owed)}</b>ready to claim</div><div><b>${usd(S.wallet.usdc)}</b>test USDC in wallet</div></div>
     ${unknownStake ? `<p class="note">Some bets were placed in another browser, so the amount you put up is not shown. What they pay comes from the chain and is exact.</p>` : ""}
-    ${mine.length ? group("Ready to redeem", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}
+    ${mine.length ? group("Ready to claim", ready) + group("Waiting on judges", wait) + group("Open", open) + group("Finished", rest) : `<p class="note">No bets yet. <a href="#home">Paste a claim</a> to start.</p>`}
     ${LIVE ? `<h2 id="my-markets" style="margin-top:28px">My markets</h2><div id="mm"><p class="note" role="status">Loading the markets you opened or put a pool into…</p></div>` : ""}`;
   if (LIVE) loadMyMarkets();
   view.querySelectorAll("[data-redeem]").forEach((btn) => (btn.onclick = () => {
     const b = S.bets[+btn.dataset.redeem];
-    runTx({ celebrate: true, exec: LIVE ? () => LIVE.redeem(MARKETS[b.m]) : null, title: `Redeem ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
+    runTx({ celebrate: true, exec: LIVE ? () => LIVE.redeem(MARKETS[b.m]) : null, title: `Claim ${usd(b.payout)}`, rows: [["Market", MARKETS[b.m].claim.slice(0, 32) + "…"], ["You receive", usd(b.payout)]],
       apply: LIVE ? refreshLive : () => { S.wallet.usdc += b.payout; b.redeemed = true; }, doneText: `${usd(b.payout)} is back in your wallet.`, links: [] });
   }));
 }
