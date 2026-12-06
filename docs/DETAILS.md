@@ -21,26 +21,20 @@ See: 13 checks, each PASS, FAIL, SKIP or LIMIT with its reason: the Rust and Nod
 
 ## For the hackathon judges
 
-The hackathon page asks for a real user and problem, a working end-to-end demo, a reason it belongs on Solana, and, for the pm-AMM bounty, traction, why pm-AMM, and depth of integration.
+The main track asks one question: could this be a real product that people will actually use? Judges look for a real user and problem, a working end-to-end demo, a reason it belongs on Solana, and quality of execution.
 
-1. Try the demo: open https://putup-app.vercel.app, press **Enter the market**, choose **Test wallet (devnet)**, open a market, bet $1 (**Put up $1.00 on TRUE**).
+1. Real user and problem: someone who reads a claim and doubts it has nowhere to put money on it that no one can overrule. Put Up turns the link into a market in one step and settles it without an admin.
+   See: the demo below. Honest state: no outside users yet (`node scripts/traction.cjs` counts what the chain shows: 9 markets, 2 wallets, 18 swaps, 67 test USDC on 6 Dec 2026, mostly our own testing).
+2. Working end to end: open https://putup-app.vercel.app, press **Enter the market**, choose **Test wallet (devnet)**, open a market, bet $1 (**Put up $1.00 on TRUE**).
    See: a confirmation sheet, then "Done" with a link to the transaction on Solana Explorer; the bet shows under **My bets**.
-2. See a market settle: open the settled Fed-rate market (Markets → **Resolved (N)** → the Fed-rate row).
-   See: the result, how many judges said it, the source fingerprint, and a page for each judge showing what it signed; `node tools/judge/judge.mjs` (or `npm run judge`) re-checks the same ruling against the chain.
-3. Why Solana: a $1 bet has to cost far less than $1 to place, and the settlement check runs inside the program.
+3. See a market settle: open the settled Fed-rate market (Markets → **Resolved (N)** → the Fed-rate row).
+   See: the result, how many judges said it, the source fingerprint, and a page for each judge showing what it signed; `npm run judge` re-checks the same ruling against the chain.
+4. Why Solana: a $1 bet has to cost far less than $1 to place, and the settlement check runs inside the program.
    See: `programs/putup/src/lib.rs` (`propose_ruling` verifies ed25519 judge signatures through the instructions sysvar; each market's authority is a program-owned PDA, so no wallet can resolve it).
-4. Why pm-AMM instead of an order book, LMSR, constant-product or parimutuel. What we saw while building:
-   an order book needs someone quoting, and a new user-made market has nobody (the app tags an empty pool "no liquidity" and turns betting off);
-   LMSR needs the creator to subsidise a bounded loss; a constant-product pool's LPs are "essentially guaranteed to lose all of their value" at expiry
-   ([Paradigm's pm-AMM paper](https://www.paradigm.xyz/2024/11/pm-amm)), which pm-AMM's decaying liquidity spreads out; parimutuel has no live price.
-   pm-AMM gives a live TRUE/FALSE price from $1 with no counterparty. See `docs/DESIGN.md`, "Solana side", for the quote check against fills (within 0.01% for buys of $1 or more).
-5. Depth of pm-AMM integration. See: our program creates and resolves pm-AMM markets by CPI (`create_market`, `finalize` in `programs/putup/src/lib.rs`);
-   the app quotes and trades through `@pm-amm/sdk`; the funder rewards program (`programs/rewards`) reads each funder's pm-AMM `LpPosition` and pays them a share of every bet in USDC.
-6. Traction, counted from the chain: `cd services/chain && node scripts/traction.cjs`.
-   See (6 Dec 2026): 9 markets, 2 wallets, 18 swaps, 67 test USDC bought. That is devnet test money, mostly our own testing; there are no outside users yet.
-7. What is new: everything here was started on 5 Dec 2026 (see "Built during the hackathon" below).
+5. Quality of execution. See: `npm run judge` (13 checks, run on every push), 32 program tests including attacks and a stress run (`cd programs/tests && npm test`), both programs locked (`node services/chain/scripts/treasury.cjs`, `node services/chain/scripts/verify-onchain.cjs`).
+6. What is new: everything here was started on 5 Dec 2026 (see "Built during the hackathon" below).
    Open-source parts we use: pm-AMM and `@pm-amm/sdk`, Anchor, `@solana/web3.js`, esbuild, Playwright and axe-core (tests only), and the card fonts (`app/fonts-LICENSE.txt`).
-8. Not done: a demo video (not recorded yet), mainnet, and a third-party audit.
+7. Not done: a demo video (not recorded yet), mainnet, and a third-party audit. We are not entering the pm-AMM sponsor bounty (it weighs real on-chain traction most).
 
 ## Try it
 

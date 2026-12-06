@@ -25,6 +25,15 @@ Live demo: **https://putup-app.vercel.app** · Solana devnet, test money only ·
 3. Open **Resolved** on the Markets page, then the Fed-rate market.
    See: the result, both judges' verdicts and the source fingerprint.
 
+## What the judges asked for, and where to look
+
+| Asked for | Where |
+|---|---|
+| A real user and problem | Anyone who doubts a claim can bet on it, and no admin can overrule the result. No outside users yet. |
+| A working end-to-end demo | "Try it in 60 seconds" above, and the live demo |
+| A reason it belongs on Solana | $1 bets stay cheap, and the program checks the judges' signatures on chain: `programs/putup/src/lib.rs` |
+| Quality of execution | The evidence table below: 13 checks, 32 program tests, both programs locked |
+
 ## Architecture
 
 ![Architecture: the web app, link reader and two judges off chain; the Put Up program, pm-AMM and the rewards program on Solana devnet](docs/architecture.svg)
