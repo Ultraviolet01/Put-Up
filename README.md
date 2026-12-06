@@ -8,7 +8,7 @@ Live demo: **https://putup-app.vercel.app** · Solana devnet, test money only ·
 
 *Paste a link, the AI pulls out a checkable claim, then a real $1 bet on Solana devnet (live recording, 6 Dec 2026).*
 
-> **Status (6 Dec 2026):** works end to end on devnet.
+> works end to end on devnet.
 
 ## What it does
 
