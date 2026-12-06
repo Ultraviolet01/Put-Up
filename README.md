@@ -154,7 +154,9 @@ longer exists after the lock, and a Docker build from `solana-verify`; ask Otter
 Each market has its own vault; fees are shared by pool share at the moment of each bet; funders claim whenever they like and only
 the funder can claim theirs. Pool shares are read from the funder's own pm-AMM position, never from what the caller says. The admin
 can only move the 0.5% platform fees out of the treasury. Config: `services/chain/rewards.json`. See [docs/DESIGN.md](docs/DESIGN.md), "Funder rewards".
-It is **not locked yet** (the upgrade authority is still `4ErF…cUJZ`).
+It is **locked** (no upgrade authority since 6 Dec 2026): its code, the fee rates (1% to funders, 0.5% to Put Up), the 60-second
+handover wait and the USDC mint can never change. Check: `cd services/chain && node scripts/treasury.cjs`; its first line says `immutable`.
+The admin is the team wallet `EygN…zvX3` (accepted on 6 Dec; the old deploy key `4ErF…cUJZ` has no power over the program).
 
 Put Up's 0.5% builds up in the treasury (`H5GQ…Up2G`). Check it, no keys needed: `cd services/chain && node scripts/treasury.cjs`.
 See: the balance, the admin (the only key that can collect it) and any pending handover.
@@ -189,7 +191,7 @@ was cut to 60 seconds on 6 Dec before the program was locked, so the team wallet
 | `crates/fpmm` | Integer-only binary market maker (buy, sell, price) | Built, tested |
 | `services/judge` | Model judges (Anthropic and Gemini by default): read a source, answer, sign. Turns a pasted link into a claim | Built. 18 mocked tests. Run against real Haiku 5.5 and Gemini 3.5 Flash-Lite on 5 Dec 2026 (see below) |
 | `services/chain` | pm-AMM and Put Up's program on devnet: quotes, browser bundle, seed, live and verify scripts | Built. 12 offline tests; devnet runs with test judges (`demo-run.json`), real judges (`live-run.json`, `program-run.json`) and a disputed ruling (`v3-run.json`) |
-| `programs/rewards` | Funder rewards: 1% of each bet in the app to the market's pool funders, claimable any time; 0.5% to Put Up | Deployed on devnet, not locked. 6 tests (split, sync rules, the out-and-back-in attack, other attacks, 300-step stress, admin handover); live devnet fund, bet and claim on 5 Dec |
+| `programs/rewards` | Funder rewards: 1% of each bet in the app to the market's pool funders, claimable any time; 0.5% to Put Up | Deployed on devnet and **locked**. 6 tests (split, sync rules, the out-and-back-in attack, other attacks, 300-step stress, admin handover); live devnet fund, bet and claim on 5 Dec |
 | `programs/putup` | Own Solana program on top of pm-AMM: program-owned market authority, on-chain judge signature check, disputes, judge timelock | Deployed on devnet and **locked**. 26 tests (lifecycle, attacks, random lifecycles, money stress) + 4 rules tests; two real-judge runs (one disputed); build reproducible |
 | `services/resolver` | Claim checks, challenge state machine, judge signature checks, HTTP API (in memory), link reader endpoint | Built. 19 tests, fuzz and load included |
 | `app` | The UI. Mock data by default; with `live.bundle.js`: open from a link, bet, object, settle, redeem, creator fees, pools | Live on devnet, not hosted. axe-core: 0 violations on 8 screens |

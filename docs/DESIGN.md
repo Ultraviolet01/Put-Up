@@ -138,7 +138,7 @@ pricing idea and is not on the path of a bet. See "Solana side" below.
 - Admin handover (`propose_admin`, `accept_admin`, `cancel_admin`): the new key must sign to accept, and only after a public 60-second
   wait. The pending handover lives in its own `handover` PDA so the config account keeps its layout.
 - Limits: bets placed outside the app skip the fee; funding right before a big bet and leaving right after is possible (normal
-  liquidity provision, with the pool's price risk); not locked yet; no third-party audit.
+  liquidity provision, with the pool's price risk); locked since 6 Dec 2026 (no upgrade authority); no third-party audit.
 
 ## Trust model
 
