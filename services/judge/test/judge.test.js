@@ -142,3 +142,10 @@ test('judges sign nothing when the market text does not hash to its claim id', a
   const e = await ruleClaim({ claim: 'The rate was 4 percent on 1 Jan 2026.', sourceUrl: 'https://x.example/', expectId: '0000000000000000', fetcher: async () => { asked++; }, judges: [], keys: {} }).catch((x) => x);
   assert.equal(e.code, 'claim_mismatch'); assert.equal(asked, 0);
 });
+
+test('claimFromUrl: the page headline, summary and date reach the claim reader', async () => {
+  const page = `<html><head><title>Fed holds</title><meta property="og:description" content="The Fed kept rates at 4.25% on 18 Jun 2026."><meta property="article:published_time" content="2026-06-18T18:00:00Z"></head><body>${'<p>Body text of the story. </p>'.repeat(10)}</body></html>`;
+  let prompt = ''; const bytes = new TextEncoder().encode(page);
+  await claimFromUrl('https://e.com', { model: judges[0], fetcher: async () => ({ url: 'https://e.com/', bytes, hash: 'sha256:x' }), ask: async (_m, p) => { prompt = JSON.stringify(p); return '{}'; }, now: () => new Date('2026-12-05T00:00:00Z') }).catch(() => {});
+  assert.match(prompt, /Summary: The Fed kept rates/); assert.match(prompt, /Published: 2026-06-18/);
+});
