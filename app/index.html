@@ -296,6 +296,11 @@
   @media (min-width: 1024px) { .rows.mk .mk-main .claim { margin: 0; } .rows.mk .mkrow .sub { margin: 6px 0 0; } .rows.mk .mkrow .go { text-align: right; } }
   #wbtn { white-space: nowrap; } .logo { white-space: nowrap; }
   @media (max-width: 759px) { #wbtn .bal, .net .nx { display: none; } }
+  .apphead { margin: 6px 0 22px; max-width: 760px; } h1.pagetitle { font: 700 30px/1.1 var(--serif); letter-spacing: -.02em; margin: 6px 0 14px; }
+  .land .apphead form.quick-paste { display: block; margin-top: 0; } .apphead { margin-top: 18px; }
+  .pasterow { display: flex; gap: 8px; flex-wrap: wrap; } .pasterow input { flex: 1 1 260px; } .pasterow button { flex: 0 0 auto; }
+  @media (max-width: 759px) { .pasterow button { flex: 1 1 100%; } }
+  @media (min-width: 760px) { h1.pagetitle { font-size: 34px; } }
 </style>
 </head>
 <body>
@@ -559,8 +564,8 @@ function welcome() {
   view.innerHTML = `
   <section class="hero2"><div class="reveal">
       <p class="kicker"><span class="dot" aria-hidden="true"></span>Prediction markets on Solana · devnet, test money</p>
-      <h1 class="big">Read something you doubt? <em>Put money on&nbsp;it.</em></h1>
-      <p class="lede">Paste a link and it becomes a market. On the settle date two AI judges from different companies read the source, and a locked Solana program checks their signatures before anyone is paid. No admin can overrule the result.</p>
+      <h1 class="big">Predict what happens next. <em>Put money on&nbsp;it.</em></h1>
+      <p class="lede">Put Up is a prediction market for any claim you read. Paste a link, bet TRUE or FALSE, and two AI judges from different companies settle it, with a locked Solana program checking their signatures. No admin can overrule the result.</p>
       <div class="cta"><a class="btn" href="#home" id="enter">Enter the market</a><a class="btn ghost" href="#how">How it settles</a></div>
       <p class="fine" style="margin:10px 0 0">${ready && all.length ? `${all.length} markets live now · ` : ""}Test money only, nothing to install.</p>
     </div>
@@ -598,17 +603,12 @@ function home() {
   const proof = settledM[0] ? (() => { const m = settledM[0]; return `<a class="slip link proofcard" href="#market-${m.id}"><span class="tag">Settled by the judges</span><p class="claim">${esc(m.claim)}</p>
       <ul class="facts"><li>${stateChip(m)}</li>${LIVE && m.resolver === "program" ? `<li>✓ ${judgeNames()} agreed</li><li>✓ Signatures checked on chain</li>` : `<li>✓ Judges from different companies agreed</li>`}<li class="go">See the ruling →</li></ul></a>`; })() : "";
   view.innerHTML = `
-  <section class="hero3"><p class="kicker"><span class="dot" aria-hidden="true"></span>Prediction markets on Solana</p>
-    <h1 class="big">Read something you doubt? <em>Put money on&nbsp;it.</em></h1>
-    <p class="lede">Paste a link and it becomes a market. Two AI judges from different companies settle it, and a locked Solana program checks their signatures.</p>
-    <form class="quick-paste" id="paste"><label class="sr" for="src">Link or claim</label><input id="src" type="text" inputmode="url" placeholder="Paste a link, a post on X, or a claim" autocomplete="off"><button type="submit">Make it a market</button></form>
-    <div class="hints"><ol class="flow" aria-label="How it works"><li><b>1</b> Paste</li><li><b>2</b> Bet TRUE or FALSE from $1</li><li><b>3</b> Two AI judges settle it, checked on chain</li></ol>
-      <span class="fine"><a href="#how">How it settles</a>${S.wallet ? "" : ` · No wallet? <button class="linkbtn" id="try-test">Try a test wallet</button>`}</span></div>
+  <section class="apphead"><h1 class="pagetitle">Markets</h1>
+    <form class="quick-paste" id="paste"><label class="label" for="src" style="margin:0 0 6px">Make a market from a link or a claim</label><div class="pasterow"><input id="src" type="text" inputmode="url" placeholder="Paste a link, a post on X, or a claim" autocomplete="off"><button type="submit">Make it a market</button></div></form>
   </section>
   <section aria-labelledby="h-live"><div class="sechead"><h2 class="sec" id="h-live">Betting now</h2><span class="fine">${open.length} open · prices are the crowd's odds</span></div>${list}</section>
   ${proof ? `<section aria-labelledby="h-proof"><h2 id="h-proof" class="sec">Proof it settles</h2>${proof}</section>` : ""}`;
   $("#paste").onsubmit = (e) => { e.preventDefault(); const v = $("#src").value.trim(); if (!v) { $("#src").focus(); return; } draftInput = v; location.hash = "#check"; };
-  const t = $("#try-test"); if (t) t.onclick = () => openConnect();
   const r = $("#retry"); if (r) r.onclick = () => { if (LIVE) { S.list = "loading"; home(); refreshLive().then(() => { S.list = "ok"; route(); }).catch(() => { S.list = "error"; route(); }); return; } S.list = "ok"; $("#p-list").value = "ok"; home(); };
 }
 
