@@ -50,7 +50,7 @@
   a { color: var(--ink); text-underline-offset: 3px; }
   main:focus { outline: 0; }
   .label { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 22px 0 8px; }
-  .btnrow { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; } .btnrow > * { flex: 1; min-width: 120px; }
+  .btnrow { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; } .btnrow > * { flex: 0 0 auto; min-width: 140px; } dialog .btnrow > * { flex: 1 1 140px; }
 
   .slip { background: var(--card); border: 1.5px solid var(--ink); border-radius: 10px; padding: 18px 18px 16px; position: relative; margin: 12px 0; }
   .slip::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; border-bottom: 2px dashed var(--rule); }
@@ -239,7 +239,7 @@
   .land h1.big { font: 700 40px/1.05 var(--serif); letter-spacing: -.03em; margin: 6px 0 14px; }
   .land h1.big em { font-style: italic; color: var(--yes-fg); }
   .land .lede { font-size: 18px; max-width: 34em; }
-  .land .cta { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 6px; } .land .cta > * { flex: 1 1 180px; }
+  .land .cta { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 6px; } .land .cta > * { flex: 0 0 auto; min-width: 200px; }
   .land form.quick-paste { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; } .land form.quick-paste input { flex: 1 1 240px; } .land form.quick-paste button { flex: 0 0 auto; }
   .land .slipdemo { background: var(--card); border: 1.5px solid var(--ink); border-radius: 12px; padding: 18px 20px; position: relative; box-shadow: 6px 6px 0 var(--ink); transform: rotate(-1.2deg); transition: transform .3s var(--ease, ease); }
   .land .slipdemo:hover { transform: rotate(0deg) translateY(-2px); }
@@ -312,6 +312,11 @@
   .panel.position { border-style: dashed; }
   @media (max-width: 759px) { .hide-m { display: none; } }
   #wallet-slot { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+  /* Buttons size to their label; they only go full width where that is the job (a ticket's main action, a phone). */
+  #claimall { width: auto; min-width: 240px; }
+  @media (max-width: 759px) { .btnrow > * { flex: 1 1 140px; } .land .cta > * { flex: 1 1 100%; } #claimall { width: 100%; } }
+  @media (min-width: 1024px) { .rows .slip .chip { justify-self: start; } }
+  table.sum td:first-child { white-space: nowrap; padding-right: 14px; vertical-align: top; } table.sum td:last-child { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
