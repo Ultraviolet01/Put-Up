@@ -34,7 +34,7 @@
   p.lede { color: var(--mute); margin: 0 0 18px; }
   input[type=text], input[type=date], input[type=url], textarea { width: 100%; font: 16px var(--sans); padding: 14px; border: 1.5px solid var(--ink);
     border-radius: 8px; background: var(--card); color: var(--ink); }
-  input[type=date] { min-height: 48px; }
+  input[type=date] { min-height: 48px; max-width: 100%; min-width: 0; -webkit-appearance: none; appearance: none; text-align: left; }
   textarea { font: 19px/1.35 var(--serif); min-height: 112px; resize: vertical; }
   input[readonly] { font: 14px var(--mono); }
   button, .btn { font: 600 16px var(--sans); min-height: 48px; padding: 0 18px; border-radius: 8px; border: 1.5px solid var(--ink);
@@ -685,7 +685,7 @@ function liveDraft(q) {
   }
   if (LD.status === "reading") { view.innerHTML = `${back}<h1>Reading the page</h1><p class="lede" role="status">An AI model is looking for one claim on that page that can be checked by a date. This takes a few seconds.</p><div class="skel"></div>`; return; }
   const minDate = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-  const why = { no_claim: ["We found no claim to check on that page.", "Write the claim below, with a number or a date."], no_api: ["Link reading is not connected in this build.", "Write the claim below, with a number or a date."],
+  const why = { no_claim: ["We found no claim to check in that page or post.", "Nothing in it has a date or number we can settle. Write the claim below, with a number or a date, and add the page that will show the answer."], no_api: ["Link reading is not connected in this build.", "Write the claim below, with a number or a date."],
     too_many_links: ["Too many links from you in the last hour.", "Write the claim below instead."], site_refused: ["That site does not let automated readers in.", "Many paywalled or bot-protected sites do this. Write the claim below, or paste another page that says the same thing."],
     not_found: ["That page was not found.", "Check the link, or write the claim below."], post_not_found: ["That post on X was not found.", "It may be deleted or private. Write the claim below."],
     too_large: ["That page is too large to read.", "Paste a shorter page, or write the claim below."], https_only: ["Only https links can be read.", "Write the claim below."], redirect_not_followed: ["That link redirects somewhere else.", "Paste the final page's address, or write the claim below."] }[LD.code] || ["We couldn't read that link.", "Write the claim below, with a number or a date."];
@@ -706,7 +706,7 @@ function liveDraft(q) {
   let dup = null;
   const check = async () => {
     sync(); const n = await LIVE.normalizeClaim(LD.text); dup = n.ok ? Object.values(MARKETS).find((m) => m.claimId === n.id && m.status !== "settled") : null;
-    const msg = !n.ok ? checkable(LD.text) || "This claim cannot be settled." : dup ? "" : /\?\s*$/.test(LD.text) ? "Write it as a statement that is true or false, not a question." : !/^https:\/\//.test(LD.source) ? "Add the https link the judges should read." : !(LD.liq >= LIVE.minPoolUsd && LD.liq <= 1000) ? `The starting pool must be $${LIVE.minPoolUsd} to $1,000.` : LD.by < minDate ? "Pick a date from tomorrow on." : "";
+    const msg = !n.ok ? (LD.text.trim() === "" ? "Write the claim in the box above." : checkable(LD.text)) || "This claim cannot be settled." : dup ? "" : /\?\s*$/.test(LD.text) ? "Write it as a statement that is true or false, not a question." : !/^https:\/\//.test(LD.source) ? "Add the https link the judges should read." : !(LD.liq >= LIVE.minPoolUsd && LD.liq <= 1000) ? `The starting pool must be $${LIVE.minPoolUsd} to $1,000.` : LD.by < minDate ? "Pick a date from tomorrow on." : "";
     $("#warn").innerHTML = dup ? `This claim is already open. <a href="#market-${dup.id}">Go to that market</a>.` : esc(msg); $("#open").disabled = !!msg || !!dup;
   };
   ["#claim", "#by", "#srcu", "#liq"].forEach((k) => ($(k).oninput = check)); check();
