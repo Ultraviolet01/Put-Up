@@ -434,30 +434,36 @@ function connectLive(name) {
   LIVE.connect(name).then(async (w) => {
     if (step !== "connecting") return;
     S.wallet = { name, addr: w.short, full: w.address, usdc: 0, sol: 0, burner: w.burner }; await refreshLive(); if (step !== "connecting") return;
-    closeSheet(); renderHeader(); onWallet();
+    closeSheet(); renderHeader(); onWallet(); goIn();
     toast(S.wallet.sol < 0.01 ? "Connected, but this wallet has no devnet SOL for fees. Get some at faucet.solana.com." : `Connected. ${S.wallet.usdc.toFixed(2)} test USDC, ${S.wallet.sol.toFixed(2)} SOL.`);
   }).catch((e) => { if (step !== "connecting") return; step = "failed"; openSheet(`${head("Couldn't connect")}<p role="status">${esc(LIVE.isRejected(e) ? "You cancelled in the wallet." : friendly(e))}</p><div class="btnrow"><button id="sh-close">Close</button></div>`); $("#sh-close").onclick = closeSheet; });
 }
+/** Entering the market from the landing page needs a connected wallet: pressing the button asks to connect first, then goes in. */
+let enterAfter = false;
+const connectIntro = () => enterAfter ? `<p class="note" style="margin-top:0">Connect a wallet to enter. No wallet? The test wallet needs nothing installed and uses test money only.</p>` : `<p class="note" style="margin-top:0">You only need a wallet to bet or redeem. Browsing is free.</p>`;
+const goIn = () => { if (enterAfter && !inApp()) { enterAfter = false; location.hash = "#home"; } };
+document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href="#home"]'); if (!a || inApp() || S.wallet || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); enterAfter = true; openConnect(); });
 function openConnect() {
   if (LIVE) {
     step = "connect";
-    openSheet(`${head("Connect a wallet")}<p class="note" style="margin-top:0">You only need a wallet to bet or redeem. Browsing is free. Set your wallet to <b>devnet</b>: this app only uses test money.</p>
+    openSheet(`${head(enterAfter ? "Connect a wallet to enter" : "Connect a wallet")}${connectIntro()}<p class="note" style="margin-top:0">Set your wallet to <b>devnet</b>: this app only uses test money.</p>
       ${LIVE.wallets().map((w, i) => `<button class="ghost block" data-w="${i}" ${w.available ? "" : "disabled"}>${esc(w.name)}${w.available ? "" : " (not installed)"}</button>`).join("")}
       <div class="btnrow"><button class="linkbtn" id="sh-close">Not now</button></div>`);
-    $("#sh-close").onclick = closeSheet; const list = LIVE.wallets();
+    $("#sh-close").onclick = () => { enterAfter = false; closeSheet(); }; const list = LIVE.wallets();
     dlg.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => connectLive(list[+b.dataset.w].name)));
     return;
   }
   step = "connect";
-  openSheet(`${head("Connect a wallet")}<p class="note" style="margin-top:0">You only need a wallet to bet or redeem. Browsing is free.</p>
+  openSheet(`${head(enterAfter ? "Connect a wallet to enter" : "Connect a wallet")}${connectIntro()}
     ${WALLETS.map((w, i) => `<button class="ghost block" data-i="${i}">${w}</button>`).join("")}
     <div class="btnrow"><button class="linkbtn" id="sh-close">Not now</button></div>`);
-  $("#sh-close").onclick = closeSheet;
+  $("#sh-close").onclick = () => { enterAfter = false; closeSheet(); };
   dlg.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => {
     const name = WALLETS[+b.dataset.i]; step = "connecting";
     openSheet(`${head("Connecting…")}<div class="spin" aria-hidden="true"></div><p role="status">Approve the connection in ${esc(name)}.</p><div class="btnrow"><button class="ghost" id="sh-close">Cancel</button></div>`);
     $("#sh-close").onclick = closeSheet;
-    later(() => { S.wallet = { name, addr: "7xK2…9fQ", usdc: 25 }; closeSheet(); renderHeader(); onWallet(); toast("Connected. 25.00 test USDC in this wallet."); }, 900);
+    later(() => { S.wallet = { name, addr: "7xK2…9fQ", usdc: 25 }; closeSheet(); renderHeader(); onWallet(); goIn(); toast("Connected. 25.00 test USDC in this wallet."); }, 900);
   }));
 }
 function openWallet() {
@@ -470,13 +476,13 @@ function openWallet() {
     $("#sh-close").onclick = closeSheet;
     $("#sh-copy").onclick = async () => { try { await navigator.clipboard.writeText(S.wallet.full); $("#w-msg").textContent = "Address copied."; } catch { $("#w-msg").textContent = "Couldn't copy. Select the address above."; } };
     $("#sh-usdc").onclick = async () => { $("#w-msg").textContent = "Asking the faucet…"; try { await LIVE.faucet(); await refreshLive(); renderHeader(); $("#w-msg").textContent = "Done. 1,000 test USDC sent."; } catch (e) { $("#w-msg").textContent = friendly(e); } };
-    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; S.admin = false; closeSheet(); renderHeader(); if (/^#(bets|funding)$/.test(location.hash)) location.hash = "#home"; else onWallet(); toast("Wallet disconnected."); };
+    $("#sh-disc").onclick = async () => { await LIVE.disconnect(); S.wallet = null; S.bets = []; S.admin = false; closeSheet(); renderHeader(); if (inApp()) location.hash = "#welcome"; else onWallet(); toast("Wallet disconnected."); };
     return;
   }
   openSheet(`${head("Your wallet")}<table class="sum"><tr><td>Wallet</td><td>${esc(S.wallet.name)}</td></tr><tr><td>Address</td><td>${S.wallet.addr}</td></tr><tr><td>Balance</td><td>${usd(S.wallet.usdc)} test USDC</td></tr><tr><td>Network</td><td>${S.wrong ? "mainnet (wrong)" : "devnet"}</td></tr></table>
     <div class="btnrow"><button class="ghost" id="sh-disc">Disconnect</button><button id="sh-close">Close</button></div>`);
   $("#sh-close").onclick = closeSheet;
-  $("#sh-disc").onclick = () => { S.wallet = null; closeSheet(); renderHeader(); onWallet(); toast("Wallet disconnected."); };
+  $("#sh-disc").onclick = () => { S.wallet = null; S.admin = false; closeSheet(); renderHeader(); if (inApp()) location.hash = "#welcome"; else onWallet(); toast("Wallet disconnected."); };
 }
 function renderHeader() {
   $("#wallet-slot").innerHTML = !inApp() ? `<a class="btn small" id="enter-top" href="#home">Enter the market</a>` : S.wallet ? `<button class="ghost small" id="wbtn" aria-haspopup="dialog" aria-label="Wallet ${S.wallet.addr}, balance ${usd(S.wallet.usdc)}: open wallet, get test USDC or disconnect">${S.wallet.addr}<span class="bal"> · ${usd(S.wallet.usdc)}</span> <span aria-hidden="true">▾</span></button>` : `<button class="small" id="wbtn">Connect</button>`;
