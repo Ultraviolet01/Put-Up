@@ -11,5 +11,5 @@ const { DEVNET_RPC, USDC_MINT, assertDevnet } = require('../src/config.cjs'); co
   const c = await p.account.config.fetch(config), h = await p.account.handover.fetch(pda('handover')).catch(() => null), b = await conn.getTokenAccountBalance(treasury).catch(() => null);
   console.log(`treasury ${treasury.toBase58()}: ${b ? b.value.uiAmountString : 0} test USDC`);
   console.log(`admin ${c.admin.toBase58()} (only this key can collect it; funder vaults are out of its reach)`);
-  console.log(h && !h.pending.equals(PublicKey.default) ? `handover pending to ${h.pending.toBase58()}, acceptable from ${new Date((Number(h.at) + 86400) * 1000).toISOString()}` : 'no handover pending');
+  console.log(h && !h.pending.equals(PublicKey.default) ? `handover pending to ${h.pending.toBase58()}, acceptable from ${new Date((Number(h.at) + 60) * 1000).toISOString()}` : 'no handover pending');
 })().catch((e) => { console.error(e.message); process.exit(1); });

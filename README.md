@@ -160,18 +160,19 @@ Put Up's 0.5% builds up in the treasury (`H5GQ…Up2G`). Check it, no keys neede
 See: the balance, the admin (the only key that can collect it) and any pending handover.
 Collect it: connect the admin wallet in the app; an **Admin** tab appears with **Collect** (confetti on success).
 Hand the admin role to another wallet: `node scripts/rewards-admin.cjs propose <address>` (current admin key), then the new wallet
-opens the **Admin** tab after 24 hours and presses **Accept**. Proposed on 6 Dec 2026 to `EygN…zvX3`, acceptable from 7 Dec 00:01 UTC.
+opens the **Admin** tab after 60 seconds and presses **Accept**. Proposed on 6 Dec 2026 to `EygN…zvX3`. (The wait was 24 hours at first and
+was cut to 60 seconds on 6 Dec before the program was locked, so the team wallet could take over at once.)
 
 1. Build and test: `cd programs && cargo-build-sbf --manifest-path rewards/Cargo.toml && anchor idl build -p putup_rewards -o target/idl/putup_rewards.json`,
    then `cd tests && node --test rewards.test.cjs`.
-   See: 6 pass (the sixth: admin handover with its 24-hour wait, wrong keys refused, cancel, then only the new admin can collect): fees split by pool share and paid exactly what the dashboard shows; a position changed outside the app earns nothing
+   See: 6 pass (the sixth: admin handover with its 60-second wait, wrong keys refused, cancel, then only the new admin can collect): fees split by pool share and paid exactly what the dashboard shows; a position changed outside the app earns nothing
    for the gap, and a withdrawal through the app keeps what was earned; the "take the money out, keep earning, put it back before
    claiming" attack (full and partial withdrawal) earns the attacker less than staying in honestly (5 Dec run: 1.08 vs about 2.65 USDC,
    the honest funder 4.22); attacks with someone else's position, fake vaults, paying out to another account, non-markets, the
    treasury by a non-admin and re-initializing are refused; a 300-step random run (deposits and withdrawals in and outside the app)
    keeps the vault equal to fees in minus claims out, with everything owed covered at every step. Also run with seeds 3, 11 and 42
    at 500 steps. `REWARDS_SEED=<n> REWARDS_STEPS=500` for longer runs.
-   Build sha256 (cargo-build-sbf 4.5.0): `9a7aff6de14ac6bbb4d26e3d77c5a24cd917f89e375698361288be1bce8e48a9` (deployed 6 Dec; on-chain code matches).
+   Build sha256 (cargo-build-sbf 4.5.0): `6a5e53ac44a6dbe930b3e21c77ca5ca5081c0e7fb25c523bec7c3048ad1e82e1` (deployed 6 Dec; on-chain code matches).
 2. The rule that stops the attack: each sync stores a fingerprint of the funder's pm-AMM position (shares, amount deposited,
    checkpoints). Earnings since the last sync count only if the position is exactly the same. The app syncs in the same transaction
    as every deposit and every withdrawal. A pool changed outside the app shows **Start earning on all of it** on the Funding tab.

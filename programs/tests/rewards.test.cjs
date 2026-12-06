@@ -157,7 +157,7 @@ test('stress: random deposits, withdrawals, syncs, bets and claims keep the book
   assert.equal(w.vaultBal(), feesIn - claimedOut); assert.ok(w.vaultBal() - un < 1000n, 'after everyone syncs and claims, under 0.001 USDC of rounding dust is left');
 });
 
-test('admin handover: 24-hour wait, only the proposed key can accept, cancel works, then only the new admin can collect', async () => {
+test('admin handover: 60-second wait, only the proposed key can accept, cancel works, then only the new admin can collect', async () => {
   const w = await world(); const { s } = w; const [lp, newAdmin, stranger, bettor] = w.people; const HANDOVER = rpda('handover');
   const propose = async (who, to) => h.send(s.svm, who, [await rp.methods.proposeAdmin(to).accountsStrict({ admin: who.publicKey, config: RCONFIG, handover: HANDOVER, systemProgram: h.SystemProgram.programId }).instruction()]);
   const accept = async (who) => h.send(s.svm, who, [await rp.methods.acceptAdmin().accountsStrict({ newAdmin: who.publicKey, config: RCONFIG, handover: HANDOVER }).instruction()]);
@@ -169,7 +169,7 @@ test('admin handover: 24-hour wait, only the proposed key can accept, cancel wor
   ok(await propose(s.admin, stranger.publicKey)); ok(await cancel(s.admin)); errIs(await accept(stranger), 'NotPending'); // cancelled
   ok(await propose(s.admin, newAdmin.publicKey));
   errIs(await accept(newAdmin), 'Timelocked'); errIs(await accept(stranger), 'NotPending');
-  h.setTime(s.svm, h.now(s.svm) + 24 * 3600 - 5); errIs(await accept(newAdmin), 'Timelocked');
+  h.setTime(s.svm, h.now(s.svm) + 60 - 5); errIs(await accept(newAdmin), 'Timelocked');
   h.setTime(s.svm, h.now(s.svm) + 10); ok(await accept(newAdmin)); assert.equal(admin(), newAdmin.publicKey.toBase58(), 'the new admin took over');
   const t = w.treasury(); assert.ok(t > 0n);
   errIs(await withdraw(s.admin, 1), 'ConstraintHasOne'); // the old admin is out

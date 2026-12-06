@@ -12,7 +12,7 @@
 //! - The program can never pay out more than the fees paid into a market's vault.
 //! - Fees not credited that way are not lost: they are shared out again with the next bet's fee.
 //! - The admin can only move the treasury's platform fees. The admin cannot touch reward vaults.
-//! - Admin handover: the admin proposes a new admin; the new admin accepts after a public 24-hour wait (so it is seen
+//! - Admin handover: the admin proposes a new admin; the new admin accepts after a short public wait of 60 seconds (so it is seen
 //!   coming, and the new key proves it can sign). The admin can cancel a pending handover.
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::{AccountMeta, Instruction};
@@ -31,7 +31,7 @@ const SCALE: u128 = 1_000_000_000_000_000_000; // 1e18
 /// Largest stake one `pay_fee` accepts: 1,000,000 USDC (6 decimals).
 const MAX_STAKE: u64 = 1_000_000_000_000;
 /// Wait between proposing and accepting a new admin.
-pub const HANDOVER_SECS: i64 = 24 * 3600;
+pub const HANDOVER_SECS: i64 = 60;
 /// Seeds of the per-market pool and per-funder accounts ("v2": the position fingerprint was added on 5 Dec 2026).
 pub const POOL_SEED: &[u8] = b"pool2"; pub const FUNDER_SEED: &[u8] = b"funder2";
 
@@ -294,5 +294,5 @@ pub enum RewardsError {
     #[msg("Nothing to claim yet")] NothingToClaim,
     #[msg("Number too large")] Overflow,
     #[msg("That key is not the proposed admin")] NotPending,
-    #[msg("The 24-hour handover wait has not passed")] Timelocked,
+    #[msg("The handover wait (60 seconds) has not passed")] Timelocked,
 }

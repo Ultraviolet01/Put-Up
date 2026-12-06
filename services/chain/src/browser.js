@@ -140,7 +140,7 @@ async function funderOverview() {
 const RHANDOVER = rpda(Buffer.from('handover')), TREASURY = getAssociatedTokenAddressSync(mint, RCONFIG, true);
 async function treasuryInfo() {
   const [c, h, b] = await Promise.all([readRewards.account.config.fetch(RCONFIG), readRewards.account.handover.fetch(RHANDOVER).catch(() => null), conn.getTokenAccountBalance(TREASURY).catch(() => null)]);
-  const pending = h && !h.pending.equals(PublicKey.default) ? { to: h.pending.toBase58(), at: Number(h.at) + 24 * 3600 } : null;
+  const pending = h && !h.pending.equals(PublicKey.default) ? { to: h.pending.toBase58(), at: Number(h.at) + 60 } : null;
   return { admin: c.admin.toBase58(), treasury: TREASURY.toBase58(), balance: b ? Number(b.value.amount) / MICRO : 0, pending, isAdmin: !!wallet && c.admin.equals(wallet.publicKey), isPending: !!wallet && !!pending && pending.to === wallet.publicKey.toBase58() };
 }
 /** Admin only: send the whole treasury to the admin's own USDC account. */
@@ -152,7 +152,7 @@ async function collectTreasury() {
     await rewardsProgram().methods.withdrawTreasury(new BN(amount.toString())).accountsStrict({ admin: wallet.publicKey, config: RCONFIG, treasury: TREASURY, destination: dest, tokenProgram: TOKEN_PROGRAM_ID }).instruction()]);
   return { signature: sig, amount: Number(amount) / MICRO };
 }
-/** The proposed admin takes over (after the 24-hour wait). */
+/** The proposed admin takes over (after the 60-second wait). */
 async function acceptAdmin() {
   if (!client) throw Object.assign(new Error('Connect a wallet first.'), { code: 'no_wallet' });
   return { signature: await client.sendIxs([await rewardsProgram().methods.acceptAdmin().accountsStrict({ newAdmin: wallet.publicKey, config: RCONFIG, handover: RHANDOVER }).instruction()]) };

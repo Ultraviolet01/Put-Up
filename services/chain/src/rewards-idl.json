@@ -776,7 +776,7 @@
     {
       "code": 6008,
       "name": "Timelocked",
-      "msg": "The 24-hour handover wait has not passed"
+      "msg": "The handover wait (60 seconds) has not passed"
     }
   ],
   "types": [
