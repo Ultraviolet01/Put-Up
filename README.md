@@ -83,16 +83,12 @@ It proves the verdict bytes were signed by the registered judge keys, and that n
 
 ## Roadmap
 
-Nothing below is built yet.
-
-| Next | Why |
-|---|---|
-| Mainnet with real USDC | Everything runs on devnet with test money; the programs are locked, so mainnet means fresh deployments |
-| Third-party audit of both programs | Only our own tests and attacks so far |
-| Bet from a post on X | A Solana Action ("Blink") that opens the ticket from a link |
-| A third judge company | One outage or one wrong model matters less; the program allows 3 judges |
-| Volume and trader counts on each market | The app does not read trade history yet (the logic is in `scripts/traction.cjs`) |
-| More liquidity by default | Fees on every bet need a new program; a $25 minimum starting pool is done |
+- Mainnet with real USDC
+- Third-party audit of both programs
+- Bet from a post on X (a Solana Action)
+- A third judge company
+- Volume and trader counts on each market
+- More liquidity by default
 
 ## More
 
